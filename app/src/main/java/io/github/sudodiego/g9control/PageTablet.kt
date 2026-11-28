@@ -235,16 +235,14 @@ fun BatteryNowPanel(a: MainActivity) {
 @Composable
 private fun LowBatteryPanel(a: MainActivity) {
     Panel(tr("Avisos de batería", "Battery notices")) {
-        var charge by remember { mutableStateOf(AutoRules.chargeNotice(a)) }
-        var unplug by remember { mutableStateOf(AutoRules.unplugNotice(a)) }
+        var sleep by remember { mutableStateOf(AutoRules.lowBatterySleep(a)) }
         var chargeSound by remember { mutableStateOf(AutoRules.chargeSound(a)) }
         var low by remember { mutableStateOf(AutoRules.lowBattery(a)) }
         var lowSound by remember { mutableStateOf(AutoRules.lowBatterySound(a)) }
         var overToast by remember { mutableStateOf(AutoRules.lowBatteryOverToast(a)) }
         // En mosaicos (antes, seis filas de texto con su interruptor).
         TileFlow {
-            SwitchTile(Icons.Outlined.Power, tr("Al enchufar", "Plugged in"), charge) { charge = it; AutoRules.setChargeNotice(a, it) }
-            SwitchTile(Icons.Outlined.PowerOff, tr("Al desenchufar", "Unplugged"), unplug) { unplug = it; AutoRules.setUnplugNotice(a, it) }
+            SwitchTile(Icons.Outlined.Bedtime, tr("Suspender al 5 %", "Sleep at 5 %"), sleep, sub = tr("Avisa y bloquea la pantalla", "Warns and locks the screen")) { sleep = it; AutoRules.setLowBatterySleep(a, it) }
             SwitchTile(Icons.Outlined.MusicNote, tr("Sonido al enchufar", "Plug-in sound"), chargeSound) { chargeSound = it; AutoRules.setChargeSound(a, it) }
             SwitchTile(Icons.Outlined.BatteryAlert, tr("Batería baja", "Low battery"), low) { low = it; AutoRules.setLowBattery(a, it) }
             SwitchTile(Icons.Outlined.NotificationsActive, tr("Sonido batería baja", "Low battery sound"), lowSound) { lowSound = it; AutoRules.setLowBatterySound(a, it) }
@@ -268,7 +266,7 @@ private fun LowBatteryPanel(a: MainActivity) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = { AutoRules.preview(a, "charge") }) { Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Al enchufar", "Plugged in")) }
+            TextButton(onClick = { AutoRules.preview(a, "sleep") }) { Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Suspender", "Sleep")) }
             TextButton(onClick = { AutoRules.preview(a, "battery") }) { Icon(Icons.Outlined.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Batería baja", "Low battery")) }
             // El aviso del sistema (notificación de SystemUI, canal BAT): una app no lo puede apagar, pero sí abrir su ajuste.
             TextButton(onClick = {

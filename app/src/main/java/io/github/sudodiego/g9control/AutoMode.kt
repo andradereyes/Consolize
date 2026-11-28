@@ -74,17 +74,14 @@ class AutoModeService : AccessibilityService() {
             when (i.action) {
                 Intent.ACTION_SCREEN_OFF -> { main.removeCallbacks(waitUnlock); guide.suspendForLock() }
                 // Sin cargador el bypass no sirve, y si quedara activo la próxima vez que se enchufe no cargaría.
-                // Al enchufar, el aviso de cuánto falta (cuando la corriente ya se asentó y el bypass ya decidió).
                 Intent.ACTION_POWER_CONNECTED -> {
-                    // El jingle apenas Android la ve enchufada; el aviso, cuando la corriente ya se asentó (ver [chargeNotice]).
-                    // Si el tiempo no se puede calcular, el aviso dice hasta dónde carga.
-                    chargeJingle = AutoRules.chargeSound(this@AutoModeService) && getSystemService(android.os.PowerManager::class.java).isInteractive
-                    main.removeCallbacks(chargeNotice); chargeTries = 0; chargeSamples.clear(); main.postDelayed(chargeNotice, 1_200)
-                    main.removeCallbacks(unplugNotice); unplugPending = false   // el cable fue y volvió: nada
+                    // Solo el jingle (si se pidió y la pantalla está encendida). Los avisos de enchufar y desenchufar se
+                    // quitaron: el tiempo estimado no siempre salía y no aportaban mucho.
+                    if (AutoRules.chargeSound(this@AutoModeService) && getSystemService(android.os.PowerManager::class.java).isInteractive) panel.chargeJingle()
+                    // Batería al 5 %: enchufar a tiempo cancela la suspensión.
+                    cancelLowSleep()
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> {
-                    main.removeCallbacks(chargeNotice); chargePending = false
-                    main.removeCallbacks(unplugNotice); main.postDelayed(unplugNotice, 3_000)
                     ZuiBattery.manualOverride = false
                     smartOn = false
                     scope.launch { if (ZuiBattery.readBypass() == true) ZuiBattery.setBypass(false, manual = false) }
@@ -93,8 +90,7 @@ class AutoModeService : AccessibilityService() {
                 AutoRules.ACTION_PREVIEW -> when (val kind = i.getStringExtra("kind") ?: "banner") {
                     "shot" -> panel.previewShot()
                     "battery" -> panel.lowBattery(15, ZuiBattery.dischargeTimeLeft(this@AutoModeService, PowerLog.recentAvg)?.let { ZuiBattery.formatTime(it) })
-                    "charge" -> { panel.chargeNotice(42, ZuiBattery.chargeTarget(this@AutoModeService), "1 h 5 min"); if (AutoRules.chargeSound(this@AutoModeService)) panel.chargeJingle() }
-                    "unplug" -> panel.unplugNotice(78, "5 h 20 min")
+                    "sleep" -> panel.lowBatterySleep(5, preview = true)
                     else -> guide.preview(kind)
                 }
                 AutoRules.ACTION_DARKEN -> if (Monitor.woken) toggleTabletScreen()
@@ -408,12 +404,10 @@ class AutoModeService : AccessibilityService() {
         val now = android.os.SystemClock.uptimeMillis()
         if (now - lastUnlock < 1500) return   // USER_PRESENT y la espera pueden llegar juntos
         lastUnlock = now
-        if (unplugPending) main.postDelayed(unplugNotice, 600)
         Log.d(TAG, "desbloqueada")
         val mode = ModeSwitcher.detect()
         if (mode == PadMode.ANDROID) returnPending = false
         if (lowPending) main.postDelayed({ lastBattery?.let { checkLowBattery(it) } }, 800)
-        if (chargePending) { chargeSamples.clear(); main.postDelayed(chargeNotice, 1200) }
         if (guide.resumeAfterLock()) return
         if (returnPending && ruleApp == null && mode != null) showReturn()
     }
@@ -652,6 +646,10 @@ class AutoModeService : AccessibilityService() {
             handleKey(event)   // para que el resto (L3 + R3, la guía) se entere de que se soltó
             return false
         }
+        // La pulsación de la guía que abrió el panel (manteniéndola) termina aquí: su soltar, y un toque que el firmware
+        // del G9 manda justo al soltar, no cierran el panel ni hacen Atrás en el juego (pasaba a veces: el panel se abría
+        // y el juego recibía un Atrás).
+        if (k == KeyEvent.KEYCODE_BUTTON_MODE && guideHoldGuard(event)) return true
         val consumed = handleKey(event)
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !consumed && KeyEvent.isGamepadButton(k)) delivered += k
         return consumed
@@ -769,8 +767,40 @@ class AutoModeService : AccessibilityService() {
         if (!legionPending) return@Runnable
         legionPending = false
         doubleTap = false
-        runGuideAction(AutoRules.guideAction(this, AutoRules.GuidePress.HOLD))
+        val action = AutoRules.guideAction(this, AutoRules.GuidePress.HOLD)
+        runGuideAction(action)
+        if (action == AutoRules.GuideAction.PANEL) holdOpened = true
     }
+
+    /** La guía sigue apretada desde que abrió el panel (manteniéndola). */
+    private var holdOpened = false
+    /** Cuándo se soltó la guía que abrió el panel (uptime). */
+    private var holdReleasedAt = 0L
+
+    /**
+     * Protege la pulsación que abrió el panel: su soltar se lo queda el servicio (y deja la guía como suelta), y un
+     * toque de la guía que llega enseguida (el firmware del G9 a veces manda uno al soltar) no cierra el panel recién
+     * abierto. Devuelve si el evento se tragó aquí.
+     */
+    private fun guideHoldGuard(e: KeyEvent): Boolean {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (e.action == KeyEvent.ACTION_UP && holdOpened) {
+            holdOpened = false; holdReleasedAt = now
+            legionOwned = false; legionPending = false
+            main.removeCallbacks(legionHold); main.removeCallbacks(legionLock)
+            return true
+        }
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && now - holdReleasedAt < GUIDE_GUARD_MS) {
+            Log.i(TAG, "toque de la guía justo después de abrir el panel: ignorado")
+            swallowGuideUp = true
+            return true
+        }
+        if (e.action == KeyEvent.ACTION_UP && swallowGuideUp) { swallowGuideUp = false; legionOwned = false; return true }
+        // Tocarla con el panel abierto lo cierra (lo hace el panel); su soltar tampoco llega al juego.
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0 && panel.isOpen) swallowGuideUp = true
+        return false
+    }
+    private var swallowGuideUp = false
 
     /** Un toque de la guía esperando a ver si viene el segundo (solo si "Tocar dos veces" hace algo). */
     private var tapWaiting = false
@@ -875,6 +905,7 @@ class AutoModeService : AccessibilityService() {
         if (guideLive || legionOwned || legionChording) Log.i(TAG, "control de la guía desconectado con la guía apretada: se suelta")
         guideLive = false; guideDownAt = 0
         legionOwned = false; legionPending = false; legionChording = false
+        holdOpened = false; swallowGuideUp = false
         chordSwallow.clear(); held.clear(); delivered.clear()
         main.removeCallbacks(legionHold); main.removeCallbacks(passHold); main.removeCallbacks(burst)
     }
@@ -982,67 +1013,6 @@ class AutoModeService : AccessibilityService() {
         }
     }
 
-    /**
-     * Enchufada hace unos segundos: cuánto falta para el límite (propio o de ZUI) o para 100 %. Solo si de verdad
-     * carga (no en bypass ni retenida por el límite) y no si ya llegó. Con la pantalla apagada o bloqueada (se suele
-     * enchufar así) queda pendiente y sale al desbloquear; antes se descartaba y parecía que no funcionaba.
-     */
-    private var chargePending = false
-    private var chargeTries = 0
-    /** Sonar al enchufar (solo con la pantalla encendida, no al desbloquear después). */
-    private var chargeJingle = false
-    /**
-     * Corriente de los últimos segundos (µA): recién enchufada el cargador todavía negocia la carga rápida y entra poco,
-     * así que el tiempo salía muy largo ("2 h" que luego eran 30 min). Se espera a 3 lecturas seguidas parecidas.
-     */
-    private val chargeSamples = ArrayList<Int>()
-    /** El jingle de enchufar, una vez (también sin aviso: apagado, en bypass o ya en el límite). */
-    private fun jingleOnce() { if (chargeJingle) panel.chargeJingle(); chargeJingle = false }
-    /**
-     * Al desenchufar, tras 3 s seguros sin cargador (si el cable va y viene, nada): el nivel y cuánto dura. Con la
-     * pantalla apagada o bloqueada, al desbloquear.
-     */
-    private var unplugPending = false
-    private val unplugNotice: Runnable = Runnable {
-        if (!AutoRules.unplugNotice(this) || ZuiBattery.plugged(this)) { unplugPending = false; return@Runnable }
-        val km = getSystemService(android.app.KeyguardManager::class.java)
-        if (!getSystemService(android.os.PowerManager::class.java).isInteractive || km.isKeyguardLocked) { unplugPending = true; return@Runnable }
-        unplugPending = false
-        val i = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = i?.let { it.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, 0) * 100 / it.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1) } ?: return@Runnable
-        panel.unplugNotice(level, ZuiBattery.dischargeTimeLeft(this, PowerLog.recentAvg)?.let { ZuiBattery.formatTime(it) })
-    }
-
-    private val chargeNotice: Runnable = Runnable {
-        chargePending = false
-        // El estado de ahora (el último BATTERY_CHANGED puede llegar después de POWER_CONNECTED y seguir diciendo
-        // desenchufada): si todavía no se ve enchufada, se reintenta cada medio segundo (hasta 3 s).
-        val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: lastBattery ?: return@Runnable
-        if (!AutoRules.chargeNotice(this) || smartOn || ZuiBattery.bypassNow == true) { jingleOnce(); return@Runnable }
-        if (i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) == 0) {
-            if (chargeTries++ < 6) main.postDelayed(chargeNotice, 500) else jingleOnce()
-            return@Runnable
-        }
-        chargeTries = 0
-        // El jingle al enchufar, sin esperar a la tarjeta (que espera a que la corriente se asiente).
-        jingleOnce()
-        // Recién enchufada Android todavía puede decir "descargando": solo se descarta si ya está llena.
-        if (i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, 0) == android.os.BatteryManager.BATTERY_STATUS_FULL) return@Runnable
-        val screenOn = getSystemService(android.os.PowerManager::class.java).isInteractive
-        val locked = getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
-        if (!screenOn || locked) { chargePending = true; return@Runnable }
-        val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-        val target = ZuiBattery.chargeTarget(this)
-        if (level < 0 || level >= target) return@Runnable
-        // Cada segundo hasta que se asiente (3 lecturas a menos de 10 % entre sí), como mucho ~12 s; si no se asentó, sin tiempo.
-        val ua = kotlin.math.abs(getSystemService(android.os.BatteryManager::class.java).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CURRENT_NOW))
-        chargeSamples += ua
-        val last = chargeSamples.takeLast(3)
-        val settled = last.size == 3 && last.min() > 50_000 && (last.max() - last.min()) <= last.max() / 10
-        if (!settled && chargeSamples.size < 12) { main.postDelayed(chargeNotice, 1000); return@Runnable }
-        panel.chargeNotice(level, target, if (settled) ZuiBattery.chargeTimeLeft(this)?.let { ZuiBattery.formatTime(it) } else null)
-    }
-
     /** El último umbral avisado (15, 10, 5); se olvida al enchufar o al pasar de 20 %. */
     private var lowWarned = 101
 
@@ -1050,8 +1020,24 @@ class AutoModeService : AccessibilityService() {
     private fun checkLowBattery(i: Intent) {
         val level = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
         val plugged = i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) != 0
-        if (plugged || level > 25) { lowWarned = 101; return }
-        if (level < 0 || !AutoRules.lowBattery(this)) return
+        if (plugged || level > 25) { lowWarned = 101; if (plugged || level > SLEEP_LEVEL) sleepDone = false; return }
+        if (level < 0) return
+        // Al 5 % (una vez por descarga): el aviso y la pantalla se bloquea, como la Switch al quedarse sin batería.
+        if (level <= SLEEP_LEVEL && !sleepDone && AutoRules.lowBatterySleep(this)) {
+            val on = getSystemService(android.os.PowerManager::class.java).isInteractive
+            val locked = getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+            // Ya bloqueada: no hace falta bloquearla; al desbloquear se avisa y se vuelve a bloquear (una vez).
+            if (!on || locked) { lowPending = true; return }
+            sleepDone = true
+            lowWarned = 0   // el aviso de 5 % ya va en este
+            lowPending = false
+            Log.i(TAG, "batería al $level %: suspender")
+            panel.lowBatterySleep(level)
+            main.removeCallbacks(lowSleep)
+            main.postDelayed(lowSleep, SLEEP_DELAY_MS)
+            return
+        }
+        if (!AutoRules.lowBattery(this)) return
         val levels = AutoRules.lowLevels(this).sortedDescending()
         val step = levels.firstOrNull { level <= it && it < lowWarned } ?: return
         // Como la Switch: con la pantalla apagada o bloqueada (en la mochila) no se avisa; se avisa al desbloquear.
@@ -1068,6 +1054,18 @@ class AutoModeService : AccessibilityService() {
     /** Se cruzó un umbral con la pantalla apagada o bloqueada: se avisa al desbloquear (si sigue baja y sin cargador). */
     private var lowPending = false
 
+    /** Ya se suspendió por batería baja en esta descarga (se olvida al enchufar). */
+    private var sleepDone = false
+
+    /** Bloquear la pantalla tras el aviso del 5 % (si sigue sin cargador): los juegos se pausan solos al bloquearse. */
+    private val lowSleep = Runnable {
+        if (ZuiBattery.plugged(this)) { Log.i(TAG, "batería baja: se enchufó a tiempo"); return@Runnable }
+        panel.hide()
+        performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+    }
+
+    private fun cancelLowSleep() { main.removeCallbacks(lowSleep); sleepDone = false }
+
     /**
      * Tocar la guía en esta app: lo elegido para tocar (Atrás por defecto) o nada (con "Pasar al juego" la guía le llega
      * al juego; mantener sigue abriendo el panel).
@@ -1077,6 +1075,11 @@ class AutoModeService : AccessibilityService() {
         if (appInFront) return
         val app = currentApp()
         if (AutoRules.guideTap(this, app) != AutoRules.GuideTap.BACK) return
+        // Justo después de abrir o cerrar el panel, un "toque" es el resto de esa pulsación: Atrás haría algo en el juego.
+        if (android.os.SystemClock.uptimeMillis() - panel.changedAt < GUIDE_GUARD_AFTER_PANEL_MS) {
+            Log.i(TAG, "guía tocada en $app justo después del panel: sin Atrás")
+            return
+        }
         Log.i(TAG, "guía tocada en $app")
         runGuideAction(AutoRules.guideAction(this, AutoRules.GuidePress.TAP))
     }
@@ -1522,6 +1525,14 @@ class AutoModeService : AccessibilityService() {
         private const val SHOT_SCAN = 0x13f
         /** Espera por un segundo toque de la guía (solo si "Tocar dos veces" hace algo). */
         private const val DOUBLE_TAP_MS = 280L
+        /** Tras soltar la guía que abrió el panel: un toque en este rato es del firmware, no de la persona. */
+        private const val GUIDE_GUARD_MS = 400L
+        /** Tras abrir o cerrar el panel: un toque de la guía en este rato no hace Atrás. */
+        private const val GUIDE_GUARD_AFTER_PANEL_MS = 700L
+        /** Batería a la que la tablet se suspende sola (sin cargador). */
+        private const val SLEEP_LEVEL = 5
+        /** Lo que se ve el aviso antes de bloquear. */
+        private const val SLEEP_DELAY_MS = 6000L
         /** Tras encender: sin avisos de logros mientras no se entre de verdad a jugar (la red todavía no conecta). */
         private const val BOOT_QUIET_MS = 120_000L
         /** El servicio corriendo (null si está apagado): la app lo usa para abrir el panel. */

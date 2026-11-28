@@ -145,6 +145,10 @@ class GamePanel(private val svc: AutoModeService) {
 
     val isOpen get() = view != null
 
+    /** Cuándo se abrió o cerró por última vez (uptime): un toque de la guía justo después no es "Atrás". */
+    var changedAt = 0L
+        private set
+
     fun toggle() = if (isOpen || freezing) hide() else show()
 
     /** Fondo "Juego en pausa": la imagen del juego a pantalla completa mientras el panel está abierto. */
@@ -157,6 +161,7 @@ class GamePanel(private val svc: AutoModeService) {
      * misma, desenfocada. El juego sigue corriendo debajo (otra app no se puede pausar). Si no hay imagen, panel normal.
      */
     fun show() {
+        changedAt = android.os.SystemClock.uptimeMillis()
         if (!ThemeState.freezesGame || isOpen) return showNow()
         if (freezing) return
         freezing = true
@@ -497,6 +502,7 @@ class GamePanel(private val svc: AutoModeService) {
             ?.split(';')?.firstOrNull { it.startsWith("$uid/") }?.substringAfter('/')?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f
 
     fun hide() {
+        if (isOpen || freezing) changedAt = android.os.SystemClock.uptimeMillis()
         dropFreeze()
         duckOff()
         main.removeCallbacks(live)
@@ -539,23 +545,18 @@ class GamePanel(private val svc: AutoModeService) {
             overToast = AutoRules.lowBatteryOverToast(svc))
     }
 
-    /** Al enchufar: el nivel y cuánto falta para el límite (o para llenarse). Con el color de acento del panel. */
-    fun chargeNotice(level: Int, target: Int, left: String?) =
-        flash.show(flash.batteryIcon(level, charging = true), tr("$level % · cargando", "$level % · charging"),
-            when {
-                left == null -> if (target < 100) tr("Hasta $target %", "Up to $target %") else tr("Hasta llenarse", "Until full")
-                target < 100 -> tr("Llega a $target % en $left", "Reaches $target % in $left")
-                else -> tr("Llena en $left", "Full in $left")
-            }, 4500,
-            // Igual que el de batería baja: si se pidió, abajo al centro, encima del aviso de carga de ZUI.
+    /**
+     * Al 5 % sin cargador, como la Switch: "La batería se agotó" y la tablet se suspende. En la tarjeta de los avisos (la
+     * de las capturas), sin tapar el juego; después el servicio bloquea la pantalla.
+     */
+    fun lowBatterySleep(level: Int, preview: Boolean = false) {
+        if (AutoRules.lowBatterySound(svc)) sounds.play(R.raw.low_battery)
+        flash.show(flash.batteryIcon(level), tr("Batería baja · $level %", "Low battery · $level %"),
+            if (preview) tr("Así se ve: la pantalla se bloquearía. Conecta el cargador", "Preview: the screen would lock. Plug in the charger")
+            else tr("La tablet entrará en suspensión. Conecta el cargador", "The tablet will go to sleep. Plug in the charger"), 6000,
             if (AutoRules.lowBatteryOverToast(svc)) NoticePos.entries.first { it.h == 0 && it.v == 1 } else null,
             overToast = AutoRules.lowBatteryOverToast(svc))
-
-    /** Al desenchufar: el nivel y cuánto dura a este ritmo. */
-    fun unplugNotice(level: Int, left: String?) =
-        flash.show(flash.batteryIcon(level, charging = false), tr("$level % · con batería", "$level % · on battery"),
-            left?.let { tr("Quedan $it", "$it left") }, 4000,
-            if (AutoRules.lowBatteryOverToast(svc)) NoticePos.entries.first { it.h == 0 && it.v == 1 } else null)
+    }
 
     /** Jingle de carga (al enchufar). */
     fun chargeJingle() = sounds.play(R.raw.charge)
