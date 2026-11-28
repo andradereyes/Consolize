@@ -850,6 +850,8 @@ class AutoModeService : AccessibilityService() {
             main.removeCallbacks(legionLock)
             if (guideDownAt > 0) { guideHeld = now - guideDownAt; guideUpAt = now; guideDownAt = 0 }
             if (guideHeld > 2000) Log.i(TAG, "guía soltada tras ${guideHeld} ms")
+            // Después de que este soltar pase por el servicio (y se lo quede): ver [applyMotionSources].
+            flushMotionSources()
         }
     }
 
@@ -904,6 +906,7 @@ class AutoModeService : AccessibilityService() {
         if (id != guideDevice) return
         if (guideLive || legionOwned || legionChording) Log.i(TAG, "control de la guía desconectado con la guía apretada: se suelta")
         guideLive = false; guideDownAt = 0
+        flushMotionSources()
         legionOwned = false; legionPending = false; legionChording = false
         holdOpened = false; swallowGuideUp = false
         chordSwallow.clear(); held.clear(); delivered.clear()
@@ -1244,8 +1247,27 @@ class AutoModeService : AccessibilityService() {
     private fun deflected(e: MotionEvent) = listOf(MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ,
         MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y).any { kotlin.math.abs(e.getAxisValue(it)) > 0.25f }
 
+    /**
+     * Cambiar [serviceInfo] reinicia el filtro de entrada de la accesibilidad, y Android olvida qué teclas estaban
+     * apretadas: el soltar que llega después ya no pasa por el servicio y va directo a la app. Pasaba al abrir el panel
+     * manteniendo la guía: el juego recibía el soltar de la guía y abría su menú (Wind Waker HD, G8+ por Bluetooth,
+     * visto con logcat). Con la guía apretada el cambio espera a que se suelte (o, como mucho, [MOTION_DEFER_MS]).
+     */
+    private var motionPending = false
+    private val motionFlush = Runnable { if (motionPending) { motionPending = false; applyMotionSources() } }
+
+    private fun flushMotionSources() {
+        if (!motionPending) return
+        main.removeCallbacks(motionFlush)
+        main.post(motionFlush)
+    }
+
     private fun applyMotionSources() {
         if (android.os.Build.VERSION.SDK_INT < 34) return
+        if (guideLive) {
+            if (!motionPending) { motionPending = true; main.postDelayed(motionFlush, MOTION_DEFER_MS) }
+            return
+        }
         val sources = (if (touchpadOn) InputDevice.SOURCE_MOUSE else 0) or (if ((panelSticks && !stickLent) || mouseOn) InputDevice.SOURCE_JOYSTICK else 0)
         runCatching { serviceInfo = serviceInfo.apply { motionEventSources = sources } }
             .onFailure { Log.w(TAG, "no se pudieron pedir los eventos de movimiento", it) }
@@ -1527,6 +1549,8 @@ class AutoModeService : AccessibilityService() {
         private const val DOUBLE_TAP_MS = 280L
         /** Tras soltar la guía que abrió el panel: un toque en este rato es del firmware, no de la persona. */
         private const val GUIDE_GUARD_MS = 400L
+        /** Lo más que espera un cambio de eventos de movimiento a que se suelte la guía (si el soltar no llega). */
+        private const val MOTION_DEFER_MS = 6000L
         /** Tras abrir o cerrar el panel: un toque de la guía en este rato no hace Atrás. */
         private const val GUIDE_GUARD_AFTER_PANEL_MS = 700L
         /** Batería a la que la tablet se suspende sola (sin cargador). */
