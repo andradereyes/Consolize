@@ -285,27 +285,28 @@ private fun ChordEditor(a: MainActivity, c: AutoRules.Chord) {
         where == AutoRules.Where.ONLY -> tr("Solo en ", "Only in ") + names.joinToString(", ")
         else -> tr("En todas, menos en ", "Everywhere except ") + names.joinToString(", ")
     }
-    ShortcutRow(listOf(keys.first.label, keys.second.label), if (on) whereText else null, c.label, on) { on = it; AutoRules.setChordOn(a, c, it) }
-    if (!on || !LocalEditable.current) return
+    var slot by remember { mutableStateOf<Int?>(null) }
+    val editing = on && LocalEditable.current
+    ShortcutRow(listOf(keys.first.label, keys.second.label), if (on) whereText else null, c.label, on,
+        keysContent = if (!editing) null else ({
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KeyPick(keys.first.label, slot == 0) { slot = if (slot == 0) null else 0 }
+                Text("+", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cardMuted())
+                KeyPick(keys.second.label, slot == 1) { slot = if (slot == 1) null else 1 }
+            }
+        })) { on = it; AutoRules.setChordOn(a, c, it) }
+    if (!editing) return
     // Los mismos dos botones que otro atajo encendido: gana el que va antes (Panel, Captura, Atrás).
     val clash = AutoRules.Chord.entries.firstOrNull { o ->
         o != c && AutoRules.chordOn(a, o) && AutoRules.chordKeys(a, o).let { setOf(it.first, it.second) } == setOf(keys.first, keys.second)
     }
     // Todo con botones e íconos (antes, cinco filas de texto con menús): los dos botones se tocan para cambiarlos, y
     // dónde funciona son tres chips.
-    var slot by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.padding(start = 14.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (clash != null) Text(tr("Mismos botones que ${clash.short}", "Same buttons as ${clash.short}"), fontSize = 13.sp, color = col.error)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KeyPick(keys.first.label, slot == 0) { slot = if (slot == 0) null else 0 }
-            Text("+", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cardMuted())
-            KeyPick(keys.second.label, slot == 1) { slot = if (slot == 1) null else 1 }
-            if (c == AutoRules.Chord.PANEL) {
-                Spacer(Modifier.width(12.dp))
-                IconChips(listOf(Triple(AutoRules.Press.TAP, Icons.Outlined.TouchApp, tr("Tocar", "Tap")),
-                    Triple(AutoRules.Press.HOLD, Icons.Outlined.Schedule, tr("Mantener", "Hold"))), press) { press = it; AutoRules.setChordPress(a, it) }
-            }
-        }
+        if (c == AutoRules.Chord.PANEL)
+            IconChips(listOf(Triple(AutoRules.Press.TAP, Icons.Outlined.TouchApp, tr("Tocar", "Tap")),
+                Triple(AutoRules.Press.HOLD, Icons.Outlined.Schedule, tr("Mantener", "Hold"))), press) { press = it; AutoRules.setChordPress(a, it) }
         slot?.let { i ->
             val other = if (i == 0) keys.second else keys.first
             IconChips(AutoRules.PadKey.entries.filter { it != other }.map { Triple(it, null, it.label) }, if (i == 0) keys.first else keys.second) { k ->
@@ -431,7 +432,8 @@ private fun TabletButtonsPanel(a: MainActivity) {
  * botones: variante del atajo de arriba (↳).
  */
 @Composable
-private fun ShortcutRow(keys: List<String>, how: String?, action: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun ShortcutRow(keys: List<String>, how: String?, action: String, checked: Boolean,
+    keysContent: (@Composable () -> Unit)? = null, onChange: (Boolean) -> Unit) {
     val c = MaterialTheme.colorScheme
     val editable = LocalEditable.current
     Row(
@@ -439,7 +441,9 @@ private fun ShortcutRow(keys: List<String>, how: String?, action: String, checke
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (keys.isEmpty()) Text("↳", Modifier.widthIn(min = 132.dp).padding(start = 14.dp), fontSize = 20.sp, color = c.onSurfaceVariant)
+        // Los botones que se pueden cambiar van aquí mismo (antes salían dos veces: dibujados y, abajo, para cambiarlos).
+        if (keysContent != null) Box(Modifier.widthIn(min = 132.dp)) { keysContent() }
+        else if (keys.isEmpty()) Text("↳", Modifier.widthIn(min = 132.dp).padding(start = 14.dp), fontSize = 20.sp, color = c.onSurfaceVariant)
         else KeyCombo(keys, Modifier.widthIn(min = 132.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

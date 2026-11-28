@@ -145,7 +145,7 @@ fun sectionName(sec: Section) = when (sec) {
     Section.HOME -> tr("Inicio", "Home")
     Section.GAMES -> tr("Juegos", "Games")
     Section.PANEL -> tr("Panel", "Panel")
-    Section.CONTROLS -> tr("Controles", "Controllers")
+    Section.CONTROLS -> tr("Control", "Controller")   // como en el dock
     Section.SYSTEM -> tr("Tablet", "Tablet")
     Section.SETTINGS -> tr("Ajustes", "Settings")
 }
