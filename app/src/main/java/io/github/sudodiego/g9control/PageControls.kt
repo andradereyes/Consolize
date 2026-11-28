@@ -276,7 +276,16 @@ private fun ChordEditor(a: MainActivity, c: AutoRules.Chord) {
     var where by remember { mutableStateOf(AutoRules.chordWhere(a, c)) }
     var apps by remember { mutableStateOf(AutoRules.chordApps(a, c)) }
     var press by remember { mutableStateOf(AutoRules.chordPress(a)) }
-    ShortcutRow(listOf(keys.first.label, keys.second.label), null, c.label, on) { on = it; AutoRules.setChordOn(a, c, it) }
+    val names = remember(apps) { apps.mapNotNull { appLabel(a, it) }.sorted() }
+    // Debajo del nombre, siempre, dónde funciona (antes no se veía hasta abrirla, y "solo en" sin decir dónde confundía).
+    val whereText = when {
+        where == AutoRules.Where.ALL -> tr("En todas las apps", "In all apps")
+        names.isEmpty() && where == AutoRules.Where.ONLY -> tr("Solo en… (ninguna elegida: no funciona)", "Only in… (none chosen: never works)")
+        names.isEmpty() -> tr("En todas las apps", "In all apps")
+        where == AutoRules.Where.ONLY -> tr("Solo en ", "Only in ") + names.joinToString(", ")
+        else -> tr("En todas, menos en ", "Everywhere except ") + names.joinToString(", ")
+    }
+    ShortcutRow(listOf(keys.first.label, keys.second.label), if (on) whereText else null, c.label, on) { on = it; AutoRules.setChordOn(a, c, it) }
     if (!on || !LocalEditable.current) return
     // Los mismos dos botones que otro atajo encendido: gana el que va antes (Panel, Captura, Atrás).
     val clash = AutoRules.Chord.entries.firstOrNull { o ->
@@ -304,21 +313,58 @@ private fun ChordEditor(a: MainActivity, c: AutoRules.Chord) {
                 AutoRules.setChordKeys(a, c, keys.first, keys.second); slot = null
             }
         }
-        // Aquí lo general (encendida en todas las apps); por juego se apaga o enciende en su ficha de la Biblioteca.
-        // Si hay alguna app con algo propio, se dice cuántas y se puede volver a "en todas".
-        if (where != AutoRules.Where.ALL && LocalEditable.current) {
-            val names = remember(apps) { apps.mapNotNull { p -> runCatching { a.packageManager.getApplicationLabel(a.packageManager.getApplicationInfo(p, 0)).toString() }.getOrNull() } }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (where == AutoRules.Where.ONLY) Icons.Outlined.CheckCircle else Icons.Outlined.Block, null, Modifier.size(18.dp), tint = col.primary)
-                Spacer(Modifier.width(8.dp))
-                Text((if (where == AutoRules.Where.ONLY) tr("Solo en: ", "Only in: ") else tr("Menos en: ", "Except in: ")) +
-                    (names.joinToString(", ").ifEmpty { tr("ninguna", "none") }), fontSize = 13.sp, color = cardMuted(), modifier = Modifier.weight(1f, fill = false))
-                TextButton(onClick = { where = AutoRules.Where.ALL; AutoRules.setChordWhere(a, c, AutoRules.Where.ALL) }) {
-                    Icon(Icons.Outlined.Public, null, Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(tr("En todas", "Everywhere"))
-                }
+        // Dónde funciona, aquí mismo (antes solo se podía volver a "en todas"; las apps se elegían en la ficha de cada
+        // juego). Tres opciones y, si no es "todas", las apps elegidas: tocar una la quita, "Agregar" abre la lista.
+        IconChips(listOf(
+            Triple(AutoRules.Where.ALL, Icons.Outlined.Public, tr("Todas las apps", "All apps")),
+            Triple(AutoRules.Where.EXCEPT, Icons.Outlined.Block, tr("Todas menos…", "All except…")),
+            Triple(AutoRules.Where.ONLY, Icons.Outlined.CheckCircle, tr("Solo en…", "Only in…"))), where) {
+            where = it; AutoRules.setChordWhere(a, c, it)
+        }
+        if (where != AutoRules.Where.ALL) {
+            var picking by remember { mutableStateOf(false) }
+            val chosen = remember(apps) { apps.mapNotNull { p -> appLabel(a, p)?.let { p to it } }.sortedBy { it.second.lowercase() } }
+            IconChips(chosen.map { (p, n) -> Triple(p, Icons.Outlined.Close, n) } +
+                Triple("+", Icons.Outlined.Add, tr("Agregar app", "Add app")), "") { p ->
+                if (p == "+") picking = true
+                else { apps = apps - p; AutoRules.setChordApps(a, c, apps) }
+            }
+            if (picking) AppPickDialog(a, apps, { picking = false }) { p, add ->
+                apps = if (add) apps + p else apps - p; AutoRules.setChordApps(a, c, apps)
             }
         }
     }
+}
+
+/** Elegir apps de una lista (las del cajón, los juegos primero): tocar una la marca o la desmarca. B o Listo cierra. */
+@Composable
+private fun AppPickDialog(a: MainActivity, chosen: Set<String>, onClose: () -> Unit, onToggle: (String, Boolean) -> Unit) {
+    val apps = remember {
+        val pm = a.packageManager
+        pm.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0)
+            .map { it.activityInfo.applicationInfo }.distinctBy { it.packageName }.filter { it.packageName != a.packageName }
+            .map { info ->
+                @Suppress("DEPRECATION")
+                val game = info.category == android.content.pm.ApplicationInfo.CATEGORY_GAME ||
+                    (info.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0 || info.packageName in AutoRules.STREAMING
+                Triple(info.packageName, pm.getApplicationLabel(info).toString(), game)
+            }.sortedWith(compareBy({ !it.third }, { it.second.lowercase() }))
+    }
+    AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text(tr("Listo", "Done")) } },
+        title = { Text(tr("Elegir apps", "Choose apps")) },
+        text = {
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(apps.size) { i ->
+                    val (pkg, label, _) = apps[i]
+                    val on = pkg in chosen
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onToggle(pkg, !on) }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(on, { onToggle(pkg, it) })
+                        Text(label, fontSize = 15.sp)
+                    }
+                }
+            }
+        })
 }
 
 /** Un botón del control para elegir (tocarlo despliega los demás); el que se está cambiando, del color de acento. */
