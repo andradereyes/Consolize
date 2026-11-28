@@ -534,6 +534,24 @@ internal fun PanelLookPanel(a: MainActivity) {
             ThemeState.panelStatItems = if (on) ThemeState.panelStatItems + st else ThemeState.panelStatItems - st
             Prefs.setPanelStatItems(a, ThemeState.panelStatItems)
         }
+        // Grupos enteros de una vez (un panel muy cargado se aliviana sin ir mosaico por mosaico): apagar uno oculta
+        // todos sus mosaicos; encenderlo los muestra todos. Uno por uno, en "Editar mosaicos" (el ojo).
+        PANEL_SECTIONS.forEach { sec ->
+            val tiles = PanelTile.entries.filter { it.section == sec }
+            if (tiles.isEmpty()) return@forEach
+            val shown = tiles.count { it !in ThemeState.panelHidden }
+            val sub = when (shown) {
+                tiles.size -> null
+                0 -> tr("Oculto", "Hidden")
+                else -> tr("$shown de ${tiles.size} mosaicos", "$shown of ${tiles.size} tiles")
+            }
+            SwitchTile(sec.icon, sec.label, shown > 0, sub = sub) { on ->
+                ThemeState.panelHidden = if (on) ThemeState.panelHidden - tiles.toSet() else ThemeState.panelHidden + tiles
+                Prefs.setPanelHidden(a, ThemeState.panelHidden)
+            }
+        }
+        Text(tr("Para elegir mosaicos uno por uno: Vista previa → Editar mosaicos.", "To pick tiles one by one: Preview → Edit tiles."),
+            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 
     Panel(tr("Diseño", "Layout")) {

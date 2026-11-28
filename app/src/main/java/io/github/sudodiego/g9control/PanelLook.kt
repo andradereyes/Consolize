@@ -186,6 +186,14 @@ internal val PanelRow.label get() = when (this) {
     PanelRow.RECENT -> tr("Recientes", "Recent"); PanelRow.SCREEN -> tr("Pantalla y conexión", "Screen and connection")
     PanelRow.SYSTEM -> "Android"; PanelRow.MENU -> ""
 }
+/** El ícono de cada sección (Ajustes → Panel de juego → Qué se muestra). */
+internal val PanelRow.icon: ImageVector get() = when (this) {
+    PanelRow.SLIDER -> androidx.compose.material.icons.Icons.Outlined.BrightnessMedium
+    PanelRow.GAME -> androidx.compose.material.icons.Icons.Outlined.SportsEsports
+    PanelRow.RECENT -> androidx.compose.material.icons.Icons.Outlined.Layers
+    PanelRow.SCREEN -> androidx.compose.material.icons.Icons.Outlined.Wifi
+    PanelRow.SYSTEM, PanelRow.MENU -> androidx.compose.material.icons.Icons.Outlined.TabletAndroid
+}
 
 /**
  * Los ítems en el orden elegido para los mosaicos (Panel → Orden). Los que no se pueden ocultar (como "Activar Shizuku")
