@@ -38,6 +38,8 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -103,38 +105,41 @@ fun entriesFor(s: AppState, sec: Section): List<Entry> = when (sec) {
 /** Todo lo que se puede abrir, para buscar por [Entry.id]. */
 fun allEntries(s: AppState): List<Entry> = Section.entries.flatMap { entriesFor(s, it) }
 
+/** Una parte de Ajustes: la página y, si es solo una parte de ella, los títulos de esas secciones (null = toda). */
+class SettingsItem(val page: Page, val parts: (() -> Set<String>)? = null)
+
+/** Un tema de Ajustes (la lista de la izquierda): su nombre, su ícono y lo que muestra a la derecha, en orden. */
+class SettingsGroup(val id: String, val label: () -> String, val icon: ImageVector, val items: List<SettingsItem>)
+
 /**
- * Los cuatro temas de Más (como la configuración de una consola): el nombre y lo que tiene. Biblioteca y el Panel de
- * juego están en el dock; lo demás, aquí.
+ * Ajustes, como los de la Switch: una lista a la izquierda y sus opciones a la derecha. Cada cosa en un solo lugar
+ * (antes había cuatro temas en Más, accesos repetidos en Inicio y el Panel o la Biblioteca en el dock).
  */
-fun moreGroups(s: AppState): List<Pair<String, List<Entry>>> = listOf(
-    tr("Juegos", "Games") to (entriesFor(s, Section.GAMES).filter { it.id != "library" } + entriesFor(s, Section.PANEL).filter { it.id == "captures" }),
-    tr("Controles", "Controllers") to entriesFor(s, Section.CONTROLS),
-    tr("Tablet", "Tablet") to entriesFor(s, Section.SYSTEM),
-    tr("Ajustes", "Settings") to entriesFor(s, Section.SETTINGS),
+fun settingsGroups(): List<SettingsGroup> = listOf(
+    SettingsGroup("panel", { tr("Panel de juego", "Game panel") }, Icons.Outlined.Dashboard, listOf(SettingsItem(Page.PANEL))),
+    SettingsGroup("battery", { tr("Batería", "Battery") }, Icons.Outlined.BatteryFull, listOf(SettingsItem(Page.BATTERY), SettingsItem(Page.USAGE))),
+    SettingsGroup("screen", { tr("Pantalla", "Screen") }, Icons.Outlined.TabletAndroid, listOf(SettingsItem(Page.SCREEN),
+        SettingsItem(Page.GAMEPANEL) { setOf(tr("Hz en juegos", "Refresh rate in games"), "Game Assistant") })),
+    SettingsGroup("captures", { tr("Capturas y monitor", "Screenshots and monitor") }, Icons.Outlined.Screenshot, listOf(SettingsItem(Page.CAPTURES))),
+    SettingsGroup("achievements", { tr("Logros", "Achievements") }, Icons.Outlined.Star, listOf(SettingsItem(Page.GAMEPANEL, part("Logros sin internet", "Offline achievements")))),
+    SettingsGroup("appearance", { tr("Apariencia", "Appearance") }, Icons.Outlined.Palette, listOf(SettingsItem(Page.DIAGNOSTICS, part("Apariencia", "Appearance")))),
+    SettingsGroup("permissions", { tr("Permisos", "Permissions") }, Icons.Outlined.VerifiedUser, listOf(SettingsItem(Page.DIAGNOSTICS, part("Permisos", "Permissions")))),
+    SettingsGroup("general", { tr("General", "General") }, Icons.Outlined.Settings, listOf(SettingsItem(Page.DIAGNOSTICS, part("General", "General")))),
 )
 
-/** Los íconos de los cuatro temas de Más (en el mismo orden que [moreGroups]). */
-val MORE_ICONS = listOf(Icons.Outlined.SportsEsports, Icons.Outlined.VideogameAsset, Icons.Outlined.TabletAndroid, Icons.Outlined.Settings)
-
-/** Los destinos fijos del dock (los demás son entradas fijadas desde Más). */
+/** Los cuatro destinos del dock, fijos. LIBRARY, PANEL y MORE son de antes (se guardaban): llevan a su lugar nuevo. */
 object Dest {
-    const val HOME = "home"; const val LIBRARY = "library"; const val PANEL = "panel"; const val CONTROL = "control"; const val MORE = "more"
+    const val HOME = "home"; const val GAMES = "games"; const val CONTROL = "control"; const val SETTINGS = "settings"
+    const val LIBRARY = "library"; const val PANEL = "panel"; const val MORE = "more"
 }
 
-/** Lo que hay en el dock, en orden: Inicio, lo elegido (hasta 4) y Más. */
-fun dockItems(s: AppState): List<Triple<String, String, ImageVector>> {
-    val entries = allEntries(s).associateBy { it.id }
-    val mid = s.dockMid.mapNotNull { id ->
-        when (id) {
-            Dest.CONTROL -> Triple(id, tr("Control", "Controller"), Icons.Outlined.VideogameAsset)
-            Dest.PANEL -> Triple(id, tr("Panel", "Panel"), Icons.Outlined.Dashboard)
-            Dest.LIBRARY -> Triple(id, tr("Biblioteca", "Library"), Icons.Outlined.SportsEsports)
-            else -> entries[id]?.let { Triple(id, it.label(), it.icon) }
-        }
-    }
-    return listOf(Triple(Dest.HOME, tr("Inicio", "Home"), Icons.Outlined.Home)) + mid + Triple(Dest.MORE, tr("Más", "More"), Icons.Outlined.MoreHoriz)
-}
+/** Lo que hay en el dock, en orden: Inicio, Juegos, Control y Ajustes. */
+fun dockItems(@Suppress("UNUSED_PARAMETER") s: AppState): List<Triple<String, String, ImageVector>> = listOf(
+    Triple(Dest.HOME, tr("Inicio", "Home"), Icons.Outlined.Home),
+    Triple(Dest.GAMES, tr("Juegos", "Games"), Icons.Outlined.SportsEsports),
+    Triple(Dest.CONTROL, tr("Control", "Controller"), Icons.Outlined.VideogameAsset),
+    Triple(Dest.SETTINGS, tr("Ajustes", "Settings"), Icons.Outlined.Settings),
+)
 
 fun sectionName(sec: Section) = when (sec) {
     Section.HOME -> tr("Inicio", "Home")
@@ -165,7 +170,7 @@ fun CategoryHub(s: AppState, dest: String = s.dest) {
         // El destino de ESTA pantalla (no el actual): mientras se va con su animación sigue mostrando lo suyo (antes, al
         // ir de Control a Panel se veía Inicio un instante y de Control a Más, Más dos veces).
         when (dest) {
-            Dest.MORE -> MoreHub(s)
+            Dest.SETTINGS -> SettingsHub(s)
             Dest.CONTROL -> ControlHub(s)
             else -> HomeSummary(s, a)
         }
@@ -221,14 +226,48 @@ private fun ControlHub(s: AppState) {
             else if (pad == null) Text(tr("Conecta uno para probarlo", "Connect one to test it"), fontSize = 15.sp, color = backdropMuted())
         }
         Spacer(Modifier.width(40.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            entries.chunked(2).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    row.forEach { e -> EntryTile(s, e, Modifier.weight(1f)) }
-                    if (row.size < 2) Spacer(Modifier.weight(1f))
-                }
+        // Todo lo del control en una lista: los botones (sirven con cualquier control) y, aparte, lo del G9.
+        val shape = RoundedCornerShape(24.dp)
+        Column(Modifier.weight(1f).bump(shape).clip(shape).background(cardColor())
+            .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp)) {
+            val g9Ids = setOf("g9", "g9_auto", "g9_lights", "g9_sticks", "g9_vibration", "g9_back", "g9_prefs")
+            GroupLabel(tr("Botones", "Buttons"))
+            entries.filter { it.id !in g9Ids }.forEach { EntryRow(s, it) }
+            val g9Entries = entries.filter { it.id in g9Ids }
+            if (g9Entries.isNotEmpty()) {
+                GroupLabel("Legion G9")
+                g9Entries.forEach { EntryRow(s, it) }
             }
         }
+    }
+}
+
+/** El título chico de un grupo de filas (en mayúsculas espaciadas). */
+@Composable
+fun GroupLabel(text: String) {
+    Text(text.uppercase(), Modifier.padding(start = 8.dp, top = 14.dp, bottom = 4.dp), fontSize = 12.sp,
+        fontWeight = FontWeight.Bold, letterSpacing = 1.sp, color = cardMuted())
+}
+
+/** Una fila de una lista (Control): el ícono del acento, el nombre y una flecha. A la abre. */
+@Composable
+fun EntryRow(s: AppState, e: Entry) {
+    val src = remember { MutableInteractionSource() }
+    val focused by src.collectIsFocusedAsState()
+    val focus = remember { FocusRequester() }
+    val label = e.label()
+    // Al volver de lo que se abrió, el foco vuelve a su fila.
+    LaunchedEffect(Unit) { if (s.lastSub == label) { kotlinx.coroutines.delay(60); runCatching { focus.requestFocus() }; s.lastSub = null } }
+    val shape = RoundedCornerShape(14.dp)
+    val bg by androidx.compose.animation.animateColorAsState(
+        if (focused) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent, label = "fila")
+    Row(Modifier.fillMaxWidth().focusRequester(focus).clip(shape).background(bg).focusHalo(focused, shape)
+        .clickable(interactionSource = src, indication = null) { s.enter(e.page, e.parts?.invoke(), label) }
+        .padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(e.icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(14.dp))
+        Text(label, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = cardOn(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.Filled.ChevronRight, null, Modifier.size(20.dp), tint = cardMuted())
     }
 }
 
@@ -263,103 +302,59 @@ fun PadLineArt(modifier: Modifier) {
 }
 
 /**
- * Más, como la configuración de una consola: los cuatro temas grandes (su nombre y lo que tienen). A abre el tema en un
- * menú encima (con un fundido y un leve crecimiento), con sus opciones como mosaicos; B lo cierra y el foco vuelve al
- * tema. En una opción, Y la fija en Inicio y X en el dock.
+ * Ajustes, como los de la Switch: a la izquierda los temas y a la derecha lo del tema elegido (se ve al pasar por él).
+ * A o → entran a sus opciones; B vuelve a la lista. Se recuerda el último tema.
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun MoreHub(s: AppState) {
-    val groups = moreGroups(s)
-    val catFocus = remember { List(groups.size) { FocusRequester() } }
-    val firstOption = remember { FocusRequester() }
-    // El tema abierto (null = ninguno). Se recuerda al volver de una opción, así el menú sigue abierto.
-    var open by remember { mutableStateOf(s.moreOpen) }
-    LaunchedEffect(open) { s.moreOpen = open; if (open != null) { kotlinx.coroutines.delay(60); runCatching { firstOption.requestFocus() } } }
-    DisposableEffect(open) {
-        s.backOverride = if (open != null) ({ val k = open!!; open = null; s.moreOpen = null; runCatching { catFocus[k].requestFocus() }; true }) else null
+private fun SettingsHub(s: AppState) {
+    val a = LocalContext.current as MainActivity
+    val groups = settingsGroups()
+    val sideFocus = remember { List(groups.size) { FocusRequester() } }
+    val paneFocus = remember { FocusRequester() }
+    var sel by remember { mutableIntStateOf(s.settingsCat.coerceIn(0, groups.size - 1)) }
+    var inPane by remember { mutableStateOf(false) }
+    LaunchedEffect(sel) { s.settingsCat = sel }
+    DisposableEffect(inPane) {
+        s.backOverride = if (inPane) ({ inPane = false; runCatching { sideFocus[sel].requestFocus() }; true }) else null
         onDispose { s.backOverride = null }
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        // Al llegar a Más, el foco entra directo al último tema elegido (antes pasaba por el primero y se notaba un salto).
-        Row(Modifier.widthIn(max = 1200.dp).fillMaxWidth()
-            .focusProperties { enter = { catFocus[s.moreCat.coerceIn(0, groups.size - 1)] } }.focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            groups.forEachIndexed { i, (name, items) ->
+    Row(Modifier.widthIn(max = 1400.dp).fillMaxSize()) {
+        val sideShape = RoundedCornerShape(24.dp)
+        Column(Modifier.width(290.dp).fillMaxHeight().bump(sideShape).clip(sideShape).background(cardColor())
+            .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(10.dp)
+            .focusProperties { enter = { sideFocus[sel] } }.focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            groups.forEachIndexed { i, g ->
                 val src = remember { MutableInteractionSource() }
                 val focused by src.collectIsFocusedAsState()
-                LaunchedEffect(focused) { if (focused) s.moreCat = i }
-                Surface(
-                    onClick = { open = i }, interactionSource = src,
-                    shape = RoundedCornerShape(24.dp), color = cardColor(), contentColor = cardOn(),
-                    modifier = Modifier.weight(1f).height(260.dp).focusRequester(catFocus[i]).focusProperties { canFocus = open == null }
-                        .graphicsLayer { alpha = if (open != null && open != i) 0.3f else 1f }
-                        .focusLift(focused, src, 1.04f).bump(RoundedCornerShape(24.dp)).focusHalo(focused, RoundedCornerShape(24.dp))
-                ) {
-                    Column(Modifier.padding(14.dp)) {
-                        // Como un canal de consola: en vez de un ícono suelto, una ventanita con los íconos de lo que
-                        // tiene adentro (los mismos de su menú). Con el foco la ventanita toma el acento.
-                        val acc = MaterialTheme.colorScheme.primary
-                        val win = androidx.compose.animation.animateColorAsState(
-                            if (focused) acc else acc.copy(alpha = 0.12f), label = "ventana").value
-                        Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(win),
-                            contentAlignment = Alignment.Center) {
-                            val shown = items.take(4)
-                            val extra = items.size - shown.size
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                shown.chunked(2).forEachIndexed { r, row ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        row.forEachIndexed { j, e ->
-                                            val last = r == 1 && j == 1 && extra > 0
-                                            Box(Modifier.size(54.dp).clip(RoundedCornerShape(16.dp)).background(cardBase()),
-                                                contentAlignment = Alignment.Center) {
-                                                if (last) Text("+${extra + 1}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = acc)
-                                                else Icon(e.icon, null, Modifier.size(28.dp), tint = acc)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Text(name, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp))
-                    }
+                LaunchedEffect(focused) { if (focused) { sel = i; inPane = false } }
+                val on = i == sel
+                val shape = RoundedCornerShape(14.dp)
+                val acc = MaterialTheme.colorScheme.primary
+                val bg by androidx.compose.animation.animateColorAsState(if (on) acc.copy(alpha = 0.14f) else Color.Transparent, label = "tema")
+                Row(Modifier.fillMaxWidth().focusRequester(sideFocus[i]).clip(shape).background(bg).focusHalo(focused, shape)
+                    .clickable(interactionSource = src, indication = null) { sel = i; runCatching { paneFocus.requestFocus() } }
+                    .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(g.icon, null, Modifier.size(22.dp), tint = if (on) acc else cardMuted())
+                    Spacer(Modifier.width(12.dp))
+                    Text(g.label(), fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                        color = if (on) acc else cardOn(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
-        // El menú del tema, encima: un velo sobre lo de atrás y la tarjeta con sus opciones.
-        androidx.compose.animation.AnimatedVisibility(open != null, Modifier.matchParentSize(),
-            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)),
-            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140))) {
-            Box(Modifier.fillMaxSize()
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { s.backOverride?.invoke() },
-                contentAlignment = Alignment.Center) {
-                val k = open ?: s.moreCat
-                val (name, items) = groups[k.coerceIn(0, groups.size - 1)]
-                Surface(shape = RoundedCornerShape(28.dp), color = cardBase(), contentColor = cardOn(), shadowElevation = 16.dp,
-                    modifier = Modifier.widthIn(max = 900.dp).fillMaxWidth(0.8f)
-                        .animateEnterExit(enter = androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(200), initialScale = 0.94f),
-                            exit = androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(140), targetScale = 0.96f))
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }) {
-                    Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(name, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(4.dp))
-                        items.chunked(2).forEachIndexed { r, row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                row.forEachIndexed { j, e -> EntryTile(s, e, Modifier.weight(1f).then(if (r == 0 && j == 0) Modifier.focusRequester(firstOption) else Modifier), pins = true) }
-                                if (row.size < 2) Spacer(Modifier.weight(1f))
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                            PadBadge("Y", round = true); Spacer(Modifier.width(6.dp))
-                            Text(tr("Fijar en Inicio", "Pin to Home"), fontSize = 13.sp, color = cardMuted())
-                            Spacer(Modifier.width(18.dp))
-                            PadBadge("X", round = true); Spacer(Modifier.width(6.dp))
-                            Text(tr("Fijar en el dock", "Pin to dock"), fontSize = 13.sp, color = cardMuted())
-                            Spacer(Modifier.width(18.dp))
-                            PadBadge("B", round = true); Spacer(Modifier.width(6.dp))
-                            Text(tr("Cerrar", "Close"), fontSize = 13.sp, color = cardMuted())
-                        }
+        Spacer(Modifier.width(20.dp))
+        val scroll = rememberScrollState()
+        Column(Modifier.weight(1f).fillMaxHeight().focusRequester(paneFocus)
+            .onFocusChanged { if (it.hasFocus) inPane = true }.focusGroup()
+            .verticalScroll(scroll).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            val g = groups[sel]
+            Text(g.label(), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = backdropOn(), modifier = Modifier.padding(start = 6.dp, top = 4.dp))
+            key(g.id) {
+                g.items.forEach { item ->
+                    CompositionLocalProvider(LocalOnlyPanels provides item.parts?.invoke(), LocalPageScroll provides scroll) {
+                        PageBody(s, a, item.page)
                     }
                 }
             }

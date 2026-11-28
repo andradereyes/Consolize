@@ -21,6 +21,10 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.outlined.Memory
@@ -370,50 +374,166 @@ private fun android.graphics.drawable.Drawable.toBitmapSafe(): android.graphics.
 }
 
 /**
- * Inicio: la tablet de un vistazo (la batería grande y los datos del mini monitor del panel), lo que se cambia seguido
- * en mosaicos y tus Accesos (lo fijado desde Más con Y). Sin saludo ni explicaciones: solo valores.
+ * Inicio, como el menú de una consola: arriba la tablet de un vistazo (batería, consumo, temperatura, Hz), al medio las
+ * apps en suspensión (se vuelve a cualquiera tal como quedó, como en la Wii U o la Switch) y abajo cuánta memoria queda
+ * para abrir otra sin que Android cierre alguna. Sin accesos repetidos: cada opción está en Juegos, Control o Ajustes.
  */
 @Composable
 fun HomeSummary(s: AppState, a: MainActivity) {
-    // Todo centrado y en filas, como el menú de una consola: arriba la tablet de un vistazo (una barra), luego volver a
-    // lo último, los interruptores redondos y tus accesos. Antes iba en dos columnas y quedaba un hueco en medio.
-    // En pantallas más bajas (la Y700 con escala grande) más juntos, y si igual no cabe se desplaza: antes se cortaban
-    // los accesos de abajo.
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-    val gap = if (maxHeight < 720.dp) 18.dp else if (maxHeight < 860.dp) 26.dp else 36.dp
+    val gap = if (maxHeight < 720.dp) 18.dp else if (maxHeight < 860.dp) 24.dp else 32.dp
     Column(Modifier.widthIn(max = 1200.dp).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
         ServiceWarning(s, a)
         ShizukuWarning(a)
         HomeHero(a)
-        // Sin recientes ni la última captura (no aportaban y las recientes no abrían en algunas tablets): los
-        // interruptores y los accesos, todos con la misma forma.
-        // Interruptores y accesos en una sola grilla pareja (antes, los accesos seguían hacia la derecha en una fila
-        // larga y el último bajaba solo, cortado): filas de igual largo, como mucho 7 por fila.
-        val pinsCount = s.homePins.count { id -> allEntries(s).any { it.id == id } }
-        // "Editar" va aparte, abajo (dentro contaba como uno más y quedaban filas disparejas: 7 y 6).
-        val total = s.quickPins.size + pinsCount
-        val rows = ((total + 6) / 7).coerceAtLeast(1)
-        var picking by remember { mutableStateOf(false) }
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(maxItemsInEachRow = ((total + rows - 1) / rows).coerceAtLeast(1),
-            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            QuickTiles(s, a)
-            HomeAccess(s)
-        }
-        val editSrc = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-        val editFocused by editSrc.collectIsFocusedAsState()
-        Surface(onClick = { picking = true }, interactionSource = editSrc, shape = androidx.compose.foundation.shape.CircleShape,
-            color = cardColor(), contentColor = cardOn(),
-            modifier = Modifier.focusLift(editFocused, editSrc, 1.06f).focusHalo(editFocused, androidx.compose.foundation.shape.CircleShape)) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
-                Text(tr("Editar Inicio", "Edit Home"), fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            }
-        }
-        if (picking) AccessPicker(s) { picking = false }
+        SuspendedApps(s, a)
+        MemoryBar(a)
         Spacer(Modifier.height(24.dp))
     }
+    }
+}
+
+/**
+ * En suspensión: las apps que dejaste (la última primero). A vuelve a ella donde quedó; X la cierra (Android detiene sus
+ * procesos en segundo plano, sin Shizuku) y sale de la lista. Con Shizuku se sabe además si sigue abierta de verdad.
+ */
+@Composable
+private fun SuspendedApps(s: AppState, a: MainActivity) {
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(5000); tick++ } }
+    var closed by remember { mutableStateOf(setOf<String>()) }
+    val recents = remember(tick, closed) { RecentApps.list(a).filter { it != a.packageName && it !in closed }.take(6) }
+    // Con Shizuku: cuáles siguen corriendo (sin él no se puede saber y se muestran todas como en suspensión).
+    var alive by remember { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(tick, recents) {
+        alive = if (Shell.state != Shell.State.READY) null
+        else recents.filter { !Shell.run(Shell.pidof(it)).isNullOrBlank() }.toSet()
+    }
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(tr("En suspensión", "Suspended"), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = backdropOn(),
+            modifier = Modifier.padding(start = 4.dp))
+        Text(tr("Las apps que abriste se quedan donde las dejaste. Vuelve a cualquiera sin perder la partida.",
+            "The apps you opened stay where you left them. Go back to any of them without losing your progress."),
+            fontSize = 14.sp, color = backdropMuted(), modifier = Modifier.padding(start = 4.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            recents.forEachIndexed { i, pkg ->
+                val running = alive?.contains(pkg)
+                SuspendedCard(a, pkg, first = i == 0, running = running, onOpen = { RecentApps.open(a, pkg) }) {
+                    scope.launch {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            runCatching { a.getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(pkg) }
+                        }
+                        RecentApps.forget(a, pkg)
+                        closed = closed + pkg
+                        s.status = tr("${RecentApps.label(a, pkg)} se cerró.", "${RecentApps.label(a, pkg)} was closed.")
+                    }
+                }
+            }
+            NewGameCard { s.goDest(Dest.GAMES) }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            PadBadge("A", round = true); Spacer(Modifier.width(6.dp))
+            Text(tr("Volver a la app", "Go back to the app"), fontSize = 13.sp, color = backdropMuted())
+            Spacer(Modifier.width(18.dp))
+            PadBadge("X", round = true); Spacer(Modifier.width(6.dp))
+            Text(tr("Cerrar", "Close"), fontSize = 13.sp, color = backdropMuted())
+        }
+    }
+}
+
+/** Una app en suspensión: su ícono grande, el nombre y hace cuánto se dejó. La primera dice "Jugando ahora". */
+@Composable
+private fun SuspendedCard(a: MainActivity, pkg: String, first: Boolean, running: Boolean?, onOpen: () -> Unit, onClose: () -> Unit) {
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by src.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(22.dp)
+    val icon = remember(pkg) { RecentApps.icon(a, pkg) }
+    val at = RecentApps.lastSeen(a, pkg)
+    val ago = if (at <= 0) null else ((System.currentTimeMillis() - at) / 60_000).let { m ->
+        when {
+            m < 1 -> tr("Hace un momento", "Just now")
+            m < 60 -> tr("Hace $m min", "$m min ago")
+            m < 24 * 60 -> tr("Hace ${m / 60} h", "${m / 60} h ago")
+            else -> tr("Hace ${m / (24 * 60)} d", "${m / (24 * 60)} d ago")
+        }
+    }
+    val meta = if (running == false) tr("Se cerró · abrir de nuevo", "Closed · open again") else ago.orEmpty()
+    Surface(onClick = onOpen, interactionSource = src, shape = shape, color = cardColor(), contentColor = cardOn(),
+        modifier = Modifier.width(220.dp).focusLift(focused, src, 1.05f).bump(shape).focusHalo(focused, shape)
+            .graphicsLayer { alpha = if (running == false) 0.6f else 1f }
+            .onPreviewKeyEvent { k ->
+                if (k.key != androidx.compose.ui.input.key.Key.ButtonX) return@onPreviewKeyEvent false
+                if (k.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) { onClose(); UiSounds.play(a, UiSounds.Kind.SELECT) }
+                true
+            }) {
+        Column(Modifier.padding(14.dp)) {
+            Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp))
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (focused) 0.22f else 0.10f)), contentAlignment = Alignment.Center) {
+                if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)))
+                if (first && running != false) Text(tr("Jugando ahora", "Playing now"),
+                    Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(8.dp))
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp),
+                    fontSize = 11.sp, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(RecentApps.label(a, pkg), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text(meta.ifEmpty { " " }, fontSize = 13.sp, color = cardMuted(), maxLines = 1)
+        }
+    }
+}
+
+/** El último lugar de la fila: abrir un juego (lleva a Juegos). Sin apps en suspensión es lo único que hay. */
+@Composable
+private fun NewGameCard(onClick: () -> Unit) {
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by src.collectIsFocusedAsState()
+    val shape = RoundedCornerShape(22.dp)
+    Surface(onClick = onClick, interactionSource = src, shape = shape, color = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = backdropOn(), border = androidx.compose.foundation.BorderStroke(3.dp, backdropOn().copy(alpha = 0.3f)),
+        modifier = Modifier.width(170.dp).height(186.dp).focusLift(focused, src, 1.05f).focusHalo(focused, shape)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(Icons.Outlined.Add, null, Modifier.size(36.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(tr("Abrir un juego", "Open a game"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+/**
+ * La memoria: cuánta queda y qué significa. Con poca, abrir otra app hace que Android cierre alguna en suspensión (y se
+ * pierde la partida que no se guardó): se avisa antes.
+ */
+@Composable
+private fun MemoryBar(a: MainActivity) {
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(5000); tick++ } }
+    val m = remember(tick) { Memory.info(a) }
+    val c = MaterialTheme.colorScheme
+    val used = (1f - m.freeBytes.toFloat() / m.totalBytes.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val gb = m.freeBytes / 1_073_741_824.0
+    val ok = androidx.compose.ui.graphics.Color(0xFF2E9E6B)
+    val warn = androidx.compose.ui.graphics.Color(0xFFD9822B)
+    val (msg, col) = when {
+        gb >= 2.0 -> tr("Hay espacio para otra app", "There is room for another app") to ok
+        gb >= 1.0 -> tr("Queda poca: abrir otra puede cerrar una en suspensión", "Running low: opening another may close a suspended one") to warn
+        else -> tr("Casi llena: Android cerrará apps en suspensión", "Almost full: Android will close suspended apps") to c.error
+    }
+    val shape = RoundedCornerShape(20.dp)
+    Row(Modifier.fillMaxWidth().bump(shape).clip(shape).background(cardColor()).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("Memoria", "Memory"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = cardOn())
+        Spacer(Modifier.width(14.dp))
+        Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(6.dp)).background(cardOn().copy(alpha = 0.12f))) {
+            Box(Modifier.fillMaxWidth(used).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(col))
+        }
+        Spacer(Modifier.width(14.dp))
+        Text("${Memory.gb(m.freeBytes)} " + tr("libres", "free"), fontSize = 14.sp, color = cardMuted())
+        Spacer(Modifier.width(14.dp))
+        Text(msg, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = col, maxLines = 1)
     }
 }
 
@@ -483,66 +603,6 @@ private fun HomeChip(icon: androidx.compose.ui.graphics.vector.ImageVector, valu
     }
 }
 
-/** Accesos: lo fijado desde Más (Y), como íconos grandes con su nombre debajo; "+" lleva a Más para elegir. */
-@Composable
-private fun HomeAccess(s: AppState) {
-    val entries = allEntries(s).associateBy { it.id }
-    s.homePins.mapNotNull { entries[it] }.forEach { e -> AccessIcon(e.icon, e.label()) { s.goDest(e.id) } }
-}
-
-/**
- * Elegir los accesos ahí mismo (antes "+" llevaba a Más y había que saber que Y fijaba): todo lo que hay, por tema y
- * en íconos; tocar uno lo fija o lo quita (el fijado lleva un visto del acento). B o tocar fuera cierra.
- */
-@Composable
-private fun AccessPicker(s: AppState, onClose: () -> Unit) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val c = MaterialTheme.colorScheme
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose,
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(shape = RoundedCornerShape(28.dp), color = cardBase(), contentColor = cardOn(),
-            modifier = Modifier.widthIn(max = 1000.dp).fillMaxWidth(0.85f).fillMaxHeight(0.85f)) {
-            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                Text(tr("INTERRUPTORES", "TOGGLES"), fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold, color = c.primary)
-                @OptIn(ExperimentalLayoutApi::class)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    QUICK_IDS.forEach { id ->
-                        val on = id in s.quickPins
-                        val (icon, label) = quickInfo(id)
-                        Box {
-                            AccessIcon(icon, label, ghost = !on) { s.toggleQuickPin(ctx, id) }
-                            if (on) Box(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 10.dp).size(24.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = c.onPrimary)
-                            }
-                        }
-                    }
-                }
-                moreGroups(s).forEach { (name, items) ->
-                    Text(name.uppercase(), fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold, color = c.primary)
-                    @OptIn(ExperimentalLayoutApi::class)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                        items.forEach { e ->
-                            val on = e.id in s.homePins
-                            Box {
-                                AccessIcon(e.icon, e.label(), ghost = !on) { s.toggleHomePin(ctx, e.id) }
-                                if (on) Box(Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 10.dp).size(24.dp)
-                                    .clip(androidx.compose.foundation.shape.CircleShape).background(c.primary), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = c.onPrimary)
-                                }
-                            }
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                    PadBadge("A", round = true); Spacer(Modifier.width(6.dp)); Text(tr("Fijar o quitar", "Pin or unpin"), fontSize = 13.sp, color = cardMuted())
-                    Spacer(Modifier.width(16.dp)); PadBadge("B", round = true); Spacer(Modifier.width(6.dp)); Text(tr("Listo", "Done"), fontSize = 13.sp, color = cardMuted())
-                }
-            }
-        }
-    }
-}
 
 /** Un acceso: el ícono en un cuadrado redondeado grande (crece con el foco) y su nombre debajo. */
 @Composable

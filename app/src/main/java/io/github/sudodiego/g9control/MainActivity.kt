@@ -1168,6 +1168,8 @@ class AppState {
     var moreCat by mutableStateOf(0)
     /** El tema abierto en Más (su menú encima); null = ninguno. Sigue abierto al volver de una opción. */
     var moreOpen by mutableStateOf<Int?>(null)
+    /** El tema elegido en Ajustes (la lista de la izquierda); se recuerda al volver. */
+    var settingsCat by mutableStateOf(0)
     fun back(): Boolean = when {
         backOverride?.invoke() == true -> true
         detail != null -> { closeDetail?.invoke(); detail = null; true }
@@ -1215,8 +1217,11 @@ class AppState {
         when (id) {
             Dest.HOME -> { section = Section.HOME; page = Page.TABLET_HOME; inHub = true }
             Dest.CONTROL -> { section = Section.CONTROLS; inHub = true }
-            Dest.MORE -> { section = Section.SETTINGS; inHub = true }
-            Dest.LIBRARY -> { section = Section.GAMES; page = Page.GAMES; inHub = false; rootPage = true }
+            Dest.SETTINGS -> { section = Section.SETTINGS; inHub = true }
+            // Lo que quedaba de antes (Más, Biblioteca): a su destino nuevo.
+            Dest.MORE -> return goDest(Dest.SETTINGS)
+            Dest.LIBRARY -> return goDest(Dest.GAMES)
+            Dest.GAMES -> { section = Section.GAMES; page = Page.GAMES; inHub = false; rootPage = true }
             Dest.PANEL -> { section = Section.PANEL; page = Page.PANEL; inHub = false; rootPage = true }
             else -> {
                 val e = allEntries(this).firstOrNull { it.id == id } ?: return goDest(Dest.HOME)

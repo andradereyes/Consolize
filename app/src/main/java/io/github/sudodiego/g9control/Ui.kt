@@ -638,32 +638,38 @@ private fun PageHost(s: AppState, a: MainActivity, modifier: Modifier) {
                     Modifier.alpha(if (editable) 1f else 0.5f),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    when (page) {
-                        Page.HOME -> HomePage(s, a)
-                        Page.LIGHTS -> LightsPage(s, a)
-                        Page.STICKS -> SticksPage(s, a)
-                        Page.VIBRATION -> VibrationPage(s, a)
-                        Page.PROFILES -> ProfilesPage(s, a)
-                        Page.AUTO -> AutoPage(s, a)
-                        Page.TEST -> ControlsPage(s, a)
-                        Page.BACK -> BackPage(s, a)
-                        Page.TABLET_HOME -> TabletHomePage(s, a)
-                        Page.BATTERY -> BatteryPage(s, a)
-                        Page.SCREEN -> ScreenPage(s, a)
-                        Page.GAMES -> CompositionLocalProvider(LocalPageScroll provides scroll) { GamesPage(s, a) }
-                        Page.GAMEPANEL -> GamePanelPage(s, a)
-                        Page.CAPTURES -> CapturesPage(s, a)
-                        Page.PANEL -> CompositionLocalProvider(LocalPageScroll provides scroll) { PanelPage(s, a) }
-                        Page.CONTROLS -> ShortcutsPage(s, a)
-                        Page.G9_PREFS -> G9PrefsPage(s, a)
-                        Page.DIAGNOSTICS -> DiagnosticsPage(s, a)
-                        Page.USAGE -> UsagePage(s, a)
-                    }
+                    CompositionLocalProvider(LocalPageScroll provides scroll) { PageBody(s, a, page) }
                 }
             }
         } }
     }
     } }
+}
+
+/** Lo de adentro de una página (sin título ni marco): lo usan la página abierta y el lado derecho de Ajustes. */
+@Composable
+fun PageBody(s: AppState, a: MainActivity, page: Page) {
+    when (page) {
+        Page.HOME -> HomePage(s, a)
+        Page.LIGHTS -> LightsPage(s, a)
+        Page.STICKS -> SticksPage(s, a)
+        Page.VIBRATION -> VibrationPage(s, a)
+        Page.PROFILES -> ProfilesPage(s, a)
+        Page.AUTO -> AutoPage(s, a)
+        Page.TEST -> ControlsPage(s, a)
+        Page.BACK -> BackPage(s, a)
+        Page.TABLET_HOME -> TabletHomePage(s, a)
+        Page.BATTERY -> BatteryPage(s, a)
+        Page.SCREEN -> ScreenPage(s, a)
+        Page.GAMES -> GamesPage(s, a)
+        Page.GAMEPANEL -> GamePanelPage(s, a)
+        Page.CAPTURES -> CapturesPage(s, a)
+        Page.PANEL -> PanelPage(s, a)
+        Page.CONTROLS -> ShortcutsPage(s, a)
+        Page.G9_PREFS -> G9PrefsPage(s, a)
+        Page.DIAGNOSTICS -> DiagnosticsPage(s, a)
+        Page.USAGE -> UsagePage(s, a)
+    }
 }
 
 @Composable

@@ -44,13 +44,16 @@ object RecentApps {
             .map { it.activityInfo.packageName }.toSet().also { homes = it }
         if (pkg in home || ctx.packageManager.getLaunchIntentForPackage(pkg) == null) return
         val list = (listOf(pkg) + list(ctx).filter { it != pkg }).take(MAX)
-        sp(ctx).edit().putString("list", list.joinToString(",")).apply()
+        sp(ctx).edit().putString("list", list.joinToString(",")).putLong("at_$pkg", System.currentTimeMillis()).apply()
     }
+
+    /** Cuándo estuvo al frente por última vez (ms, reloj de pared); 0 = no se sabe (anotada antes de guardarlo). */
+    fun lastSeen(ctx: Context, pkg: String): Long = sp(ctx).getLong("at_$pkg", 0)
 
     /** Quitarla de la lista (se cerró desde el panel). Vuelve a aparecer si se abre de nuevo. */
     fun forget(ctx: Context, pkg: String) {
         tasks.remove(pkg)
-        sp(ctx).edit().putString("list", list(ctx).filter { it != pkg }.joinToString(",")).remove("task_$pkg").apply()
+        sp(ctx).edit().putString("list", list(ctx).filter { it != pkg }.joinToString(",")).remove("task_$pkg").remove("at_$pkg").apply()
     }
 
     /** Las recientes que siguen instaladas (una desinstalada salía con el nombre del paquete). */
