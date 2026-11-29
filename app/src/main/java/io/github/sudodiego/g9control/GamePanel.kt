@@ -776,7 +776,7 @@ class GamePanel(private val svc: AutoModeService) {
         if (switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || e.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
             if (e.repeatCount == 0) {
                 val toAll = e.keyCode == KeyEvent.KEYCODE_BUTTON_R1
-                if (toAll && !allApps) { allApps = true; ui.allApps = true; refreshAll(); ui.sel = 0; UiSounds.play(svc, UiSounds.Kind.TAB, panel = true) }
+                if (toAll && !allApps) { openAllApps(); UiSounds.play(svc, UiSounds.Kind.TAB, panel = true) }
                 else if (!toAll && allApps) { leaveAllApps(); ui.sel = 0; UiSounds.play(svc, UiSounds.Kind.TAB, panel = true) }
             }
             return true
@@ -1068,6 +1068,20 @@ class GamePanel(private val svc: AutoModeService) {
         ui.items = RecentApps.launchable(svc).filter { it != svc.foregroundApp }.map { appItem(it) }
     }
 
+    /**
+     * Abre "Todas las apps" al instante (vacía: el selector muestra un esqueleto) y carga los nombres y los íconos fuera
+     * del hilo principal. Antes se cargaba todo antes de cambiar y se trababa un momento.
+     */
+    private fun openAllApps() {
+        allApps = true; ui.allApps = true; ui.items = emptyList(); ui.sel = 0
+        scope.launch {
+            val pkgs = withContext(Dispatchers.IO) {
+                RecentApps.launchable(svc).filter { it != svc.foregroundApp }.onEach { RecentApps.icon(svc, it) }
+            }
+            if (allApps && isOpen) { ui.items = pkgs.map { appItem(it) }; ui.sel = 0 }
+        }
+    }
+
     /** De "Todas las apps" a la fila corta, con la selección en "Todas las apps". */
     private fun leaveAllApps() {
         allApps = false; ui.allApps = false
@@ -1104,10 +1118,10 @@ class GamePanel(private val svc: AutoModeService) {
             val favs = RecentApps.favorites(svc).filter { it in launch && it !in skip }.take(SWITCHER_FAVS)
             favs.forEach { add(appItem(it)) }
             if (favs.size < SWITCHER_FAVS) add(PanelItem(tr("Añadir", "Add"), Icons.Outlined.Add, PanelRow.MENU) {
-                allApps = true; ui.allApps = true; refreshAll(); ui.sel = 0
+                openAllApps()
             })
             add(PanelItem(tr("Todas las apps", "All apps"), DuoIcons.Games, PanelRow.MENU) {
-                allApps = true; ui.allApps = true; refreshAll(); ui.sel = 0
+                openAllApps()
             })
             return@buildList
         }

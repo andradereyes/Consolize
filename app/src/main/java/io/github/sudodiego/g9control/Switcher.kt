@@ -9,6 +9,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,17 +97,17 @@ private fun TopStrip(ui: PanelUi, @Suppress("UNUSED_PARAMETER") recent: List<Int
 @Composable
 private fun ShelfRow(ui: PanelUi, recent: List<Int>, onPick: (Int) -> Unit) {
     val p = remember(ui.items) { Memory.pressure() }
-    val slots = Shelf.freeSlots(p, (5 - recent.size).coerceAtLeast(1))
     val oldest = recent.lastOrNull { ui.items[it].pkg !in ui.closed }.takeIf { p.level != Memory.Level.OK && recent.size > 1 }
     val sel = ui.items.getOrNull(ui.sel)?.takeIf { ui.sel in recent }
-    Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(vertical = 18.dp)) {
+    // Sin ranuras vacías aquí (no se puede hacer nada con ellas): la memoria se avisa abajo solo si queda poca.
+    Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom,
+        modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 40.dp, vertical = 18.dp)) {
         recent.forEach { i ->
             val it = ui.items[i]
             Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPick(i) }) {
-                Cartridge(it.thumb, it.appIcon, i == ui.sel, PANEL_ACCENT, closed = it.pkg in ui.closed, oldest = i == oldest, danger = it.danger)
+                Cartridge(it.thumb, it.appIcon, i == ui.sel, PANEL_ACCENT, height = 150.dp, closed = it.pkg in ui.closed, oldest = i == oldest, danger = it.danger)
             }
         }
-        repeat(slots) { k -> ShelfSlot(warn = p.level != Memory.Level.OK && k == slots - 1) }
     }
     when {
         recent.isEmpty() -> Text(tr("No hay otras apps abiertas", "No other apps open"), fontSize = 22.sp, color = Color.White.copy(alpha = 0.6f))
@@ -251,7 +253,18 @@ private fun AllAppsGrid(ui: PanelUi, onPick: (Int) -> Unit) {
             androidx.compose.foundation.lazy.grid.GridCells.Fixed(SWITCHER_COLS), state = grid,
             modifier = Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(ui.items.size) { i -> Box(contentAlignment = Alignment.Center) { SwitcherApp(ui.items[i], i == ui.sel) { onPick(i) } } }
+            if (ui.items.isEmpty()) items(SWITCHER_COLS * 3) {
+                // Mientras cargan: la forma de los íconos, latiendo suave (en vez de trabarse esperando).
+                val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "esqueleto")
+                val a by t.animateFloat(0.06f, 0.16f, androidx.compose.animation.core.infiniteRepeatable(tween(700),
+                    androidx.compose.animation.core.RepeatMode.Reverse), label = "late")
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.size(84.dp).clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = a)))
+                    Spacer(Modifier.height(10.dp))
+                    Box(Modifier.size(width = 60.dp, height = 10.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = a)))
+                }
+            }
+            else items(ui.items.size) { i -> Box(contentAlignment = Alignment.Center) { SwitcherApp(ui.items[i], i == ui.sel) { onPick(i) } } }
         }
     }
 }

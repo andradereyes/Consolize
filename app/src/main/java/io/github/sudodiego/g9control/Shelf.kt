@@ -53,17 +53,20 @@ object Shelf {
  */
 @Composable
 fun Cartridge(thumb: ImageBitmap?, icon: ImageBitmap?, selected: Boolean, accent: Color, modifier: Modifier = Modifier,
-              width: Dp = 170.dp, closed: Boolean = false, oldest: Boolean = false, danger: Boolean = false) {
-    val lift by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 420f), label = "cartucho")
-    val shape = RoundedCornerShape(24.dp)
+              height: Dp = 170.dp, closed: Boolean = false, oldest: Boolean = false, danger: Boolean = false) {
+    // Sube y crece apenas, sin rebote (antes saltaba demasiado al pasar de una a otra).
+    val lift by animateFloatAsState(if (selected) 1f else 0f, androidx.compose.animation.core.tween(160), label = "cartucho")
+    val shape = RoundedCornerShape(22.dp)
     val gray = if (closed) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
-    Box(modifier.width(width).aspectRatio(0.78f)
-        .graphicsLayer { translationY = -14.dp.toPx() * lift; scaleX = 1f + 0.06f * lift; scaleY = 1f + 0.06f * lift }) {
+    // Horizontal y con la proporción de su imagen, así se ve completa (antes era vertical y solo se veía el centro).
+    val ratio = thumb?.let { (it.width.toFloat() / it.height).coerceIn(1.25f, 2.1f) } ?: 1.6f
+    Box(modifier.height(height).aspectRatio(ratio)
+        .graphicsLayer { translationY = -6.dp.toPx() * lift; scaleX = 1f + 0.03f * lift; scaleY = 1f + 0.03f * lift }) {
         Box(Modifier.matchParentSize().clip(shape)
             .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.55f), Color(0xFF1A2032))))
             .graphicsLayer { alpha = if (closed) 0.5f else 1f }, contentAlignment = Alignment.Center) {
             if (thumb != null) Image(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = gray)
-            else icon?.let { Image(it, null, Modifier.size(width * 0.42f).clip(RoundedCornerShape(20.dp)), colorFilter = gray) }
+            else icon?.let { Image(it, null, Modifier.size(height * 0.45f).clip(RoundedCornerShape(20.dp)), colorFilter = gray) }
             // El ícono chico abajo a la izquierda (como la etiqueta de un cartucho).
             if (thumb != null) icon?.let {
                 Box(Modifier.align(Alignment.BottomStart).padding(12.dp).size(44.dp).clip(RoundedCornerShape(13.dp))
@@ -89,9 +92,9 @@ fun Cartridge(thumb: ImageBitmap?, icon: ImageBitmap?, selected: Boolean, accent
 
 /** Una ranura vacía del estante (memoria libre): borde punteado; naranja si es la última antes de que Android cierre apps. */
 @Composable
-fun ShelfSlot(warn: Boolean, modifier: Modifier = Modifier, width: Dp = 170.dp, selected: Boolean = false, plus: Boolean = false) {
+fun ShelfSlot(warn: Boolean, modifier: Modifier = Modifier, height: Dp = 170.dp, selected: Boolean = false, plus: Boolean = false) {
     val col = if (warn) Shelf.WARN else Color.White
-    Box(modifier.width(width).aspectRatio(0.78f).clip(RoundedCornerShape(24.dp)).background(col.copy(alpha = if (warn) 0.12f else 0.07f))
+    Box(modifier.height(height).aspectRatio(1.6f).clip(RoundedCornerShape(22.dp)).background(col.copy(alpha = if (warn) 0.12f else 0.07f))
         .then(Modifier.androidxDashed(col.copy(alpha = if (selected) 1f else 0.45f), if (selected) 4.dp else 3.dp)), contentAlignment = Alignment.Center) {
         if (plus) Text("+", fontSize = 40.sp, color = col.copy(alpha = if (selected) 1f else 0.6f), fontWeight = FontWeight.Light)
     }
@@ -103,6 +106,6 @@ private fun Modifier.androidxDashed(color: Color, width: Dp): Modifier = this.dr
     val w = width.toPx()
     drawRoundRect(color, topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
         size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
-        cornerRadius = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx() - w / 2),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx() - w / 2),
         style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))))
 }
