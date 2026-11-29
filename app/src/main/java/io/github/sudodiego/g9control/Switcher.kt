@@ -223,8 +223,11 @@ private fun AppsRow(ui: PanelUi, apps: List<Int>, onPick: (Int) -> Unit) {
 private fun BottomBar(ui: PanelUi, onCards: Boolean) {
     // Como la barra de Inicio: al centro las secciones con LB y RB a los lados (Abiertas, Todas las apps); a la derecha,
     // lo que hacen los botones donde está el foco. La memoria la dicen las ranuras del estante (sin barra con frase).
-    Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp)) {
-        Row(Modifier.align(Alignment.Center).clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.14f)).padding(8.dp),
+    // Tres partes que no se pisan: un espacio igual a cada lado de las secciones (así quedan al centro) y los botones en
+    // el de la derecha, que se achican si no caben (antes iban encima de la barra de secciones).
+    Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.14f)).padding(8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             KeyChip("LB")
             listOf(false to tr("Abiertas", "Open"), true to tr("Todas las apps", "All apps")).forEach { (all, label) ->
@@ -237,13 +240,15 @@ private fun BottomBar(ui: PanelUi, onCards: Boolean) {
         }
         // Según lo elegido: Y (favorita) solo sobre una app, no sobre "Añadir".
         val cur = ui.items.getOrNull(ui.sel)
-        val fav = if (cur?.pkg != null) (if (cur.active) tr(" · Y quitar favorita", " · Y unfavorite") else tr(" · Y favorita", " · Y favorite")) else ""
-        ButtonHints(when {
-            cur?.danger == true -> tr("X cerrar · B no", "X close · B no")
-            ui.allApps -> tr("A abrir", "A open") + fav + tr(" · B volver", " · B back")
-            onCards -> tr("A volver · X cerrar", "A resume · X close") + fav + tr(" · B al juego", " · B to the game")
-            else -> tr("A abrir", "A open") + fav + tr(" · B al juego", " · B to the game")
-        }, Color.White, Modifier.align(Alignment.CenterEnd), fontSize = 17)
+        val fav = if (cur?.pkg != null) (if (cur.active) tr(" · Y quitar", " · Y remove") else tr(" · Y favorita", " · Y favorite")) else ""
+        Box(Modifier.weight(1f).padding(start = 20.dp), contentAlignment = Alignment.CenterEnd) {
+            ButtonHints(when {
+                cur?.danger == true -> tr("X cerrar · B no", "X close · B no")
+                ui.allApps -> tr("A abrir", "A open") + fav + tr(" · B volver", " · B back")
+                onCards -> tr("A volver · X cerrar", "A resume · X close") + fav + tr(" · B al juego", " · B to the game")
+                else -> tr("A abrir", "A open") + fav + tr(" · B al juego", " · B to the game")
+            }, Color.White, fontSize = 15)
+        }
     }
 }
 
@@ -357,7 +362,7 @@ private fun SwitcherApp(item: PanelItem, selected: Boolean, onClick: () -> Unit)
             // Favorita (fijada con Y): una estrella en la esquina.
             if (item.active) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp).clip(RoundedCornerShape(10.dp))
                 .background(accent), contentAlignment = Alignment.Center) {
-                Text("★", fontSize = 12.sp, color = Color(0xFF14203A))
+                Icon(DuoIcons.Star, null, Modifier.size(14.dp), tint = Color(0xFF14203A))
             }
         }
         Spacer(Modifier.height(8.dp))

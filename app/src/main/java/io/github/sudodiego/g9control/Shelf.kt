@@ -86,7 +86,7 @@ fun Cartridge(thumb: ImageBitmap?, icon: ImageBitmap?, selected: Boolean, accent
         // Favorita: una estrella abajo a la derecha.
         if (favorite) Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).size(30.dp).clip(RoundedCornerShape(15.dp))
             .background(accent), contentAlignment = Alignment.Center) {
-            Text("★", fontSize = 16.sp, color = Color.White)
+            Icon(DuoIcons.Star, null, Modifier.size(18.dp), tint = Color.White)
         }
         if (oldest && !closed) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(30.dp).clip(RoundedCornerShape(15.dp))
             .background(Shelf.WARN), contentAlignment = Alignment.Center) {

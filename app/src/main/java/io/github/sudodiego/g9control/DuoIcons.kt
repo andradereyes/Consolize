@@ -62,6 +62,8 @@ object DuoIcons {
     val Sliders = icon("duo.sliders", listOf(circle(16f, 7.5f, 2.6f), circle(10f, 16.5f, 2.6f)), listOf("M4 7.5h9M19 7.5h1M4 16.5h3M13 16.5h7"))
     val Layers = icon("duo.layers", listOf("M12 3.5l8.5 4.6L12 12.7 3.5 8.1z"), listOf("M3.5 12.2l8.5 4.6 8.5-4.6M3.5 16.2l8.5 4.6 8.5-4.6"))
     val Back = icon("duo.back", listOf(circle(12f, 12f, 8.5f)), listOf("M13.5 8.5L10 12l3.5 3.5"))
+    // Favorita: una estrella redondeada, centrada en su cuadro (el carácter ★ quedaba descuadrado según la fuente).
+    val Star = icon("duo.star", listOf("M12 3.6l2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.4l-5 2.65.95-5.6L3.9 9.5l5.6-.8z"))
     val Lock = icon("duo.lock", listOf(rrect(5f, 10.5f, 14f, 10f, 2.5f)), listOf("M8.5 10.5V8a3.5 3.5 0 017 0v2.5"))
 
     /** El ícono propio para uno de Material (por su nombre), o el mismo si no hay. */
