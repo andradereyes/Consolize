@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Consolize · con alma (maqueta)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1b1a1f;color:#ddd;font:14px/1.4 system-ui,sans-serif}
+.top{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px;align-items:center}
+.top span{color:#9a97a3;font-size:13px;margin:0 4px 0 12px}
+.top button,.top label{background:#2a2930;color:#fff;border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}
+.top button.on{background:#fff;color:#111}
+.top input{display:none}
+.wrap{width:100%;display:flex;justify-content:center;overflow:hidden}
+.tab{width:1200px;height:750px;flex:none;transform-origin:top center;border-radius:28px;overflow:hidden;position:relative;box-shadow:0 0 0 10px #000;
+  font-family:'Fredoka',system-ui,sans-serif;color:#fff;background:#222}
+.screen{position:absolute;inset:0;display:none}.screen.on{display:block}
+.note{width:min(1100px,94vw);margin:18px auto 40px;color:#b9b6c0;line-height:1.7;font-size:15px}
+.note b{color:#fff}
+
+/* ---------- Fondos ---------- */
+.bg{position:absolute;inset:-40px;transition:background 1.2s}
+/* Vivo: manchas de luz con los colores de lo elegido, moviéndose lento */
+.vivo .blob{position:absolute;border-radius:50%;filter:blur(60px);opacity:.85;transition:background 1.2s}
+.vivo .b1{width:620px;height:620px;left:-80px;top:-120px;animation:f1 18s ease-in-out infinite alternate}
+.vivo .b2{width:560px;height:560px;right:-60px;top:120px;animation:f2 22s ease-in-out infinite alternate}
+.vivo .b3{width:520px;height:520px;left:340px;bottom:-200px;animation:f3 26s ease-in-out infinite alternate}
+@keyframes f1{to{transform:translate(120px,80px) scale(1.1)}}
+@keyframes f2{to{transform:translate(-140px,-60px) scale(.9)}}
+@keyframes f3{to{transform:translate(80px,-90px) scale(1.15)}}
+/* GIF propio */
+.gif{background-size:cover;background-position:center}
+.gif .veil{position:absolute;inset:0;background:linear-gradient(180deg,#0000 30%,#0008)}
+.gif .demo{position:absolute;inset:0;background:linear-gradient(#2c3e72,#c4688a 70%,#f1b36b);overflow:hidden}
+.gif .demo i{position:absolute;height:30px;border-radius:15px;background:#fff8;animation:cloud linear infinite}
+@keyframes cloud{from{transform:translateX(-300px)}to{transform:translateX(1500px)}}
+.gif .demo .sun{position:absolute;left:820px;top:360px;width:130px;height:130px;border-radius:50%;background:#ffe3a3;box-shadow:0 0 80px #ffd27a}
+/* Óleo: el fondo vivo pasado por pinceladas (turbulencia + desplazamiento) y textura de tela */
+.oleo .canvas{position:absolute;inset:0;filter:url(#oil)}
+.oleo .canvas .blob{position:absolute;border-radius:40%;opacity:.95}
+.oleo .tex{position:absolute;inset:0;background:repeating-linear-gradient(45deg,#ffffff07 0 2px,#0000 2px 5px),repeating-linear-gradient(-45deg,#00000010 0 2px,#0000 2px 6px);mix-blend-mode:overlay}
+
+/* ---------- Comunes ---------- */
+.clock{position:absolute;top:26px;right:34px;display:flex;align-items:center;gap:14px;font-size:26px;font-weight:500;text-shadow:0 1px 8px #0005;z-index:3}
+.batt{width:38px;height:20px;border:3px solid #fff;border-radius:6px;position:relative;padding:2px}
+.batt::after{content:"";position:absolute;right:-7px;top:4px;width:4px;height:7px;background:#fff;border-radius:0 2px 2px 0}
+.batt i{display:block;height:100%;width:72%;background:#fff;border-radius:2px}
+.pad{position:absolute;top:18px;left:30px;display:flex;align-items:center;gap:12px;z-index:3}
+.pad svg{width:76px;height:46px;filter:drop-shadow(0 1px 6px #0004)}
+.key{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#fff;color:#2b2733;font-size:16px;font-weight:600}
+.focusname{position:absolute;left:0;right:0;text-align:center;font-size:32px;font-weight:600;text-shadow:0 2px 12px #0006;z-index:3}
+
+/* INICIO: el estante */
+.shelf{position:absolute;left:0;right:0;top:160px;display:flex;gap:26px;justify-content:center;align-items:flex-end;z-index:2}
+.cart{width:200px;height:250px;border-radius:26px;position:relative;overflow:hidden;cursor:pointer;transition:transform .35s cubic-bezier(.3,1.6,.5,1),box-shadow .3s;box-shadow:0 18px 30px #0004}
+.cart .art{position:absolute;inset:0}
+.cart .icon{position:absolute;left:16px;bottom:16px;width:54px;height:54px;border-radius:16px;box-shadow:0 3px 0 #0003;background:#fff3;backdrop-filter:blur(4px)}
+.cart.sel{transform:translateY(-18px) scale(1.07);box-shadow:0 0 0 5px #fff,0 26px 40px #0006;animation:mece 3.2s ease-in-out infinite}
+@keyframes mece{0%,100%{rotate:-1.2deg}50%{rotate:1.2deg}}
+.cart .shine{position:absolute;inset:0;background:linear-gradient(115deg,#0000 35%,#fff6 50%,#0000 65%);transform:translateX(-120%)}
+.cart.sel .shine{animation:shine 1s .1s ease-out}
+@keyframes shine{to{transform:translateX(120%)}}
+.slot{width:200px;height:250px;border-radius:26px;border:3px dashed #ffffff55;background:#ffffff10}
+.slot.last{border-color:#ffc27aaa}
+.plank{position:absolute;left:150px;right:150px;top:432px;height:16px;border-radius:8px;background:#ffffff26;box-shadow:0 10px 24px #0003;z-index:1}
+.dock{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);display:flex;gap:16px;z-index:3;padding:10px;border-radius:30px;background:#ffffff22;backdrop-filter:blur(14px)}
+.dock .d{width:62px;height:62px;border-radius:22px;display:flex;align-items:center;justify-content:center}
+.dock .d.on{background:#fff}
+.dock svg{width:30px;height:30px}
+.a1{background:linear-gradient(160deg,#7ec8f0,#2f6fb3)} .a2{background:linear-gradient(160deg,#a7dd6a,#2f8f5e)} .a3{background:linear-gradient(160deg,#ffb35c,#e0513f)}
+
+/* PANEL */
+.game{position:absolute;inset:0;background:linear-gradient(135deg,#7ec8f0,#2f6fb3 70%)}
+.pn{position:absolute;top:0;right:0;bottom:0;width:440px;border-radius:30px 0 0 30px;overflow:hidden;background:#F3EEE6;color:#2b2733}
+.pn .head{height:190px;position:relative;overflow:hidden}
+.pn .head .bg{inset:-20px}
+.pn .head .clock{top:20px;right:26px;font-size:22px}
+.pn .body{padding:26px 30px}
+.dial{display:flex;gap:18px}
+.dial .k{flex:1;height:130px;border-radius:28px;background:#fff;position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;padding-bottom:16px}
+.dial .k .fill{position:absolute;left:0;right:0;bottom:0;background:#2b2733;transition:height .4s}
+.dial .k svg{position:relative;width:38px;height:38px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:24px}
+.t{aspect-ratio:1;border-radius:24px;background:#fff;display:flex;align-items:center;justify-content:center;transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.t.on{background:#2b2733}
+.t.sel{box-shadow:0 0 0 4px #F3EEE6,0 0 0 8px #f25c78;transform:scale(1.06)}
+.t svg{width:32px;height:32px}
+.pn .name{font-size:28px;font-weight:600;margin-top:24px}
+.pn .sub{display:flex;gap:10px;margin-top:8px;align-items:center;font-size:18px;color:#2b2733aa}
+.pn .sub .key{background:#2b2733;color:#fff;width:28px;height:28px;font-size:13px}
+</style>
+</head>
+<body>
+<!-- Filtro de óleo: pinceladas con turbulencia -->
+<svg width="0" height="0" style="position:absolute"><filter id="oil"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.03" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="70"/></filter></svg>
+
+<div class="top">
+  <span>Pantalla:</span>
+  <button data-sc="inicio" class="on">Inicio</button>
+  <button data-sc="panel">Panel de juego</button>
+  <span>Fondo:</span>
+  <button data-bg="vivo" class="on">Vivo</button>
+  <button data-bg="gif">Tu GIF</button>
+  <button data-bg="oleo">Óleo</button>
+  <label>Elegir GIF o imagen…<input type="file" id="pick" accept="image/*"></label>
+</div>
+
+<div class="wrap" id="wrap"><div class="tab" id="tab">
+
+<!-- INICIO -->
+<div class="screen on" id="inicio">
+  <div class="bgslot"></div>
+  <div class="pad">
+    <svg viewBox="0 0 320 190" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M88 44 C124 36 196 36 232 44 C262 50 280 66 290 100 C300 136 302 166 287 178 C272 189 254 182 242 167 C232 155 222 152 208 154 C188 158 132 158 112 154 C98 152 88 155 78 167 C66 182 48 189 33 178 C18 166 20 136 30 100 C40 66 58 50 88 44Z"/><circle cx="104" cy="90" r="17"/><circle cx="196" cy="118" r="17"/><circle cx="160" cy="62" r="8" stroke="#ffd27a"/></svg>
+    <div class="batt" style="width:30px;height:16px;border-width:2.5px"><i style="width:80%"></i></div>
+  </div>
+  <div class="clock"><div class="batt"><i></i></div>21:30</div>
+  <div class="shelf" id="shelf">
+    <div class="cart sel" data-c="#7ec8f0,#2f6fb3,#cdeaff" data-n="Wind Waker HD"><div class="art a1"></div><div class="icon"></div><div class="shine"></div></div>
+    <div class="cart" data-c="#a7dd6a,#2f8f5e,#e9f7c4" data-n="Pokémon Esmeralda"><div class="art a2"></div><div class="icon"></div><div class="shine"></div></div>
+    <div class="cart" data-c="#ffb35c,#e0513f,#ffe1b8" data-n="Firefox"><div class="art a3"></div><div class="icon"></div><div class="shine"></div></div>
+    <div class="slot"></div>
+    <div class="slot last"></div>
+  </div>
+  <div class="plank"></div>
+  <div class="focusname" id="fname" style="top:478px">Wind Waker HD</div>
+  <div class="dock">
+    <div class="d on"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M4 11l8-7 8 7v9H4z"/></svg></div>
+    <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></div>
+    <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M7 7h10c3 0 4.5 2.5 4.8 6 .3 3-1 5-3 5-1.6 0-2.4-1.6-3.6-2.8H8.8C7.6 16.4 6.8 18 5.2 18c-2 0-3.3-2-3-5C2.5 9.5 4 7 7 7z"/></svg></div>
+    <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></div>
+  </div>
+</div>
+
+<!-- PANEL -->
+<div class="screen" id="panel">
+  <div class="game"></div>
+  <div class="pn">
+    <div class="head"><div class="bgslot"></div><div class="clock"><div class="batt"><i></i></div>21:30</div></div>
+    <div class="body">
+      <div class="dial">
+        <div class="k"><div class="fill" style="height:60%"></div><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></div>
+        <div class="k"><div class="fill" style="height:40%"></div><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 010 6"/></svg></div>
+      </div>
+      <div class="grid">
+        <div class="t sel"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></div>
+        <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="#d63b3b" stroke="none"/></svg></div>
+        <div class="t on"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M4 16a8 8 0 0116 0"/><path d="M12 16l4-5"/></svg></div>
+        <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+        <div class="t on"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M3 9a13 13 0 0118 0M6 12.5a8 8 0 0112 0M9 16a3.5 3.5 0 016 0"/><circle cx="12" cy="19" r="1" fill="#fff"/></svg></div>
+        <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div>
+        <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M15 21l4-4"/></svg></div>
+        <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M12 3a9 9 0 109 9 7 7 0 01-9-9z"/></svg></div>
+      </div>
+      <div class="name">Captura</div>
+      <div class="sub"><b class="key">A</b> sacar ahora</div>
+    </div>
+  </div>
+</div>
+
+</div></div>
+
+<div class="note" id="note"></div>
+
+<script>
+const notes={
+ vivo:'<b>Fondo vivo.</b> Tres manchas de luz con los colores de lo que tienes elegido, moviéndose muy lento. Al pasar a otro cartucho (tócalos), el fondo cambia de color suavemente: la pantalla "respira" con lo que haces, sin dibujos de más. En la app saldría de la miniatura de cada juego.',
+ gif:'<b>Tu GIF.</b> Elige uno con el botón de arriba (o mira el de ejemplo, un atardecer con nubes). Va detrás de todo en Inicio y en la cabecera del panel, con un velo abajo para que se lean el nombre y el dock.',
+ oleo:'<b>Óleo.</b> El mismo fondo vivo, pero pasado por pinceladas y una textura de tela: parece pintado. Se mueve igual de lento, así que las pinceladas "fluyen".'
+};
+const tab=document.getElementById('tab');
+let mode='vivo', colors=['#7ec8f0','#2f6fb3','#cdeaff'], gifUrl=null;
+function blobs(cls){return `<div class="blob b1" style="background:${colors[0]}"></div><div class="blob b2" style="background:${colors[1]}"></div><div class="blob b3" style="background:${colors[2]}"></div>`}
+function paint(){
+  document.querySelectorAll('.bgslot').forEach(s=>{
+    if(mode==='vivo') s.innerHTML=`<div class="bg vivo" style="background:${colors[1]}">${blobs()}</div>`;
+    else if(mode==='oleo') s.innerHTML=`<div class="bg oleo" style="background:${colors[1]}"><div class="canvas vivo">${blobs()}</div><div class="tex"></div></div>`;
+    else s.innerHTML = gifUrl ? `<div class="bg gif" style="background-image:url(${gifUrl})"><div class="veil"></div></div>`
+      : `<div class="bg gif"><div class="demo"><div class="sun"></div>${[...Array(7)].map((_,i)=>`<i style="top:${60+i*55}px;width:${120+i*30}px;animation-duration:${30+i*7}s;animation-delay:-${i*6}s"></i>`).join('')}</div><div class="veil"></div></div>`;
+  });
+  document.querySelectorAll('[data-bg]').forEach(b=>b.classList.toggle('on',b.dataset.bg===mode));
+  document.getElementById('note').innerHTML=notes[mode];
+}
+function setScreen(s){document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===s));document.querySelectorAll('[data-sc]').forEach(b=>b.classList.toggle('on',b.dataset.sc===s))}
+document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>setScreen(b.dataset.sc));
+document.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{mode=b.dataset.bg;paint()});
+document.querySelectorAll('.cart').forEach(c=>c.onclick=()=>{
+  document.querySelectorAll('.cart').forEach(x=>x.classList.remove('sel'));
+  void c.offsetWidth; c.classList.add('sel');
+  colors=c.dataset.c.split(','); document.getElementById('fname').textContent=c.dataset.n;
+  if(mode!=='gif') document.querySelectorAll('.blob').forEach((b,i)=>b.style.background=colors[i%3]);
+  document.querySelectorAll('.bg.vivo,.bg.oleo').forEach(b=>b.style.background=colors[1]);
+});
+document.getElementById('pick').onchange=e=>{const f=e.target.files[0]; if(!f) return; gifUrl=URL.createObjectURL(f); mode='gif'; paint()};
+paint();
+function fit(){const k=Math.min(1,(window.innerWidth*0.96)/1220);tab.style.transform='scale('+k+')';document.getElementById('wrap').style.height=(760*k+10)+'px'}
+window.addEventListener('resize',fit);fit();
+</script>
+</body>
+</html>
