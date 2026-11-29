@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Consolize · tres estilos (maqueta)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;600;700&family=Chakra+Petch:wght@400;500;700&family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b0d12;color:#c9cfdc;font:14px/1.4 system-ui,sans-serif}
+.top{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:14px;align-items:center}
+.top span{color:#8d96aa;font-size:13px;margin:0 4px 0 14px}
+.top button{background:#1a2030;color:#fff;border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}
+.top button.on{background:#fff;color:#111}
+.note{width:min(1200px,96vw);margin:0 auto 30px;color:#9aa3b6;font-size:14px;line-height:1.6}
+.note b{color:#fff}
+
+/* ---------- La tablet y las variables de cada estilo ---------- */
+.wrap{width:100%;display:flex;justify-content:center;overflow:hidden}
+.tab{width:1200px;height:750px;flex:none;transform-origin:top center;margin:0 auto 14px;border-radius:26px;overflow:hidden;position:relative;box-shadow:0 0 0 10px #000;
+  font-family:var(--font);color:var(--ink);background:var(--bg)}
+.sala{--font:'Lexend',sans-serif;--bg:#151A24;--bg2:#1D2432;--card:#222A3A;--ink:#EEF1F7;--mut:#8E99B0;--acc:#FF7A59;--onacc:#2A0F07;--line:#ffffff14;--r:14px;--rb:10px;--bw:2px;--tw:600;--case:none;--track:0}
+.retro{--font:'Chakra Petch',sans-serif;--bg:#0C120D;--bg2:#111A12;--card:#142015;--ink:#D8F7CB;--mut:#7FA374;--acc:#9BE15D;--onacc:#14260A;--line:#9be15d26;--r:3px;--rb:2px;--bw:2px;--tw:700;--case:uppercase;--track:.06em}
+.juguete{--font:'Fredoka',sans-serif;--bg:#F4EFE7;--bg2:#FBF8F3;--card:#FFFFFF;--ink:#2D2838;--mut:#7A7387;--acc:#F25C78;--onacc:#4A0E1C;--line:#2D2838;--r:22px;--rb:16px;--bw:3px;--tw:600;--case:none;--track:0}
+/* Fondo con carácter según el estilo */
+.retro .tab-bg{background:repeating-linear-gradient(180deg,#0f1710 0 3px,#0c120d 3px 6px)}
+.sala .tab-bg{background:radial-gradient(120% 90% at 80% 0%,#283247 0%,#151A24 60%)}
+.juguete .tab-bg{background:radial-gradient(circle at 12px 12px,#e9e1d4 2px,transparent 2.5px) 0 0/24px 24px,#F4EFE7}
+.tab-bg{position:absolute;inset:0}
+.screen{position:absolute;inset:0;display:none}
+.screen.on{display:block}
+.label{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.12em;font-weight:600}
+.h{font-weight:var(--tw);text-transform:var(--case);letter-spacing:var(--track)}
+.status{position:absolute;top:18px;right:28px;display:flex;gap:16px;align-items:center;font-size:18px;color:var(--mut);font-weight:500}
+.retro .status{font-size:15px;letter-spacing:.08em}
+.bat{width:30px;height:15px;border:2px solid currentColor;border-radius:4px;position:relative;padding:2px}
+.bat i{display:block;height:100%;width:72%;background:var(--acc);border-radius:1px}
+.retro .bat{border-radius:1px}
+
+/* Tarjetas: cada estilo cambia el borde */
+.card{background:var(--card);border-radius:var(--r);position:relative}
+.sala .card{box-shadow:0 10px 30px #0006}
+.retro .card{border:1px solid var(--line)}
+.juguete .card{border:var(--bw) solid var(--line);box-shadow:0 5px 0 var(--line)}
+.sel{outline:3px solid var(--acc);outline-offset:3px}
+.retro .sel{outline-offset:2px}
+.juguete .sel{outline:4px solid var(--acc);outline-offset:4px}
+
+/* Dock */
+.dock{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;align-items:center;padding:7px;background:var(--bg2);border-radius:calc(var(--r) + 6px)}
+.juguete .dock{border:var(--bw) solid var(--line);box-shadow:0 5px 0 var(--line)}
+.retro .dock{border:1px solid var(--line)}
+.dock b{font-size:16px;font-weight:var(--tw);text-transform:var(--case);letter-spacing:var(--track);padding:10px 20px;border-radius:var(--r);color:var(--mut)}
+.dock b.on{background:var(--acc);color:var(--onacc)}
+.key{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:700;font-family:var(--font)}
+.retro .key{border-radius:2px}
+.juguete .key{background:var(--ink);color:#fff}
+
+/* Inicio */
+.home{position:absolute;inset:70px 48px 96px 48px}
+.stats{display:flex;gap:26px;padding:12px 22px;margin-bottom:26px;align-items:center}
+.stat b{display:block;font-size:20px;font-weight:var(--tw)}
+.stat span{font-size:12px;color:var(--mut)}
+.row{display:flex;gap:20px}
+.app{width:250px;padding:12px}
+.shot{height:130px;border-radius:var(--rb);margin-bottom:10px;position:relative;overflow:hidden}
+.app .n{font-weight:var(--tw);font-size:17px;text-transform:var(--case);letter-spacing:var(--track)}
+.app .m{font-size:13px;color:var(--mut)}
+.badge{position:absolute;top:10px;left:10px;font-size:11px;font-weight:700;padding:3px 8px;border-radius:var(--rb);background:var(--acc);color:var(--onacc);text-transform:var(--case)}
+.mem{display:flex;align-items:center;gap:14px;padding:12px 18px;margin-top:24px}
+.bar{flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.retro .bar{border-radius:0}
+.bar i{display:block;height:100%;width:52%;background:var(--acc)}
+.g1{background:linear-gradient(135deg,#3a8fd6,#9be1ff)} .g2{background:linear-gradient(135deg,#2f9e6b,#b7e36a)} .g3{background:linear-gradient(135deg,#d64545,#f2a15a)} .g4{background:linear-gradient(135deg,#6b4bd8,#e0569b)}
+.retro .shot::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(180deg,#0000 0 2px,#0004 2px 4px)}
+
+/* Selector de apps */
+.sw{position:absolute;inset:0;background:color-mix(in srgb,var(--bg) 88%,transparent);display:flex;flex-direction:column;align-items:center}
+.sw .big{width:46%;margin-top:120px;overflow:hidden}
+.sw .big .img{aspect-ratio:16/9;position:relative}
+.sw .cap{position:absolute;left:0;right:0;bottom:0;padding:26px 18px 14px;display:flex;align-items:center;gap:12px;background:linear-gradient(#0000,#000c);color:#fff}
+.sw .cap .t{font-size:24px;font-weight:var(--tw);flex:1;text-transform:var(--case);letter-spacing:var(--track)}
+.sw .side{position:absolute;top:175px;width:26%;opacity:.5}
+.sw .side .img{aspect-ratio:16/9;border-radius:var(--r)}
+.dots{display:flex;gap:8px;margin:20px 0}
+.dots i{width:8px;height:8px;border-radius:4px;background:var(--mut);opacity:.5}
+.dots i.on{width:28px;background:var(--acc);opacity:1}
+.retro .dots i{border-radius:0}
+.icons{display:flex;gap:18px;margin-top:6px}
+.ic{width:84px;text-align:center;font-size:13px}
+.ic div{width:84px;height:84px;border-radius:var(--r);background:var(--card);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700;margin-bottom:6px;color:var(--ink)}
+.juguete .ic div{border:var(--bw) solid var(--line);box-shadow:0 4px 0 var(--line)}
+.retro .ic div{border:1px solid var(--line)}
+.swbar{position:absolute;left:0;right:0;bottom:0;padding:16px 28px;display:flex;align-items:center;gap:14px;background:var(--bg2)}
+.juguete .swbar{border-top:var(--bw) solid var(--line)}
+.retro .swbar{border-top:1px solid var(--line)}
+
+/* Panel */
+.gamebg{position:absolute;inset:0;background:linear-gradient(135deg,#355a7a,#1b2a3a)}
+.panel{position:absolute;right:0;top:0;bottom:0;width:430px;background:var(--bg2);display:flex;flex-direction:column}
+.juguete .panel{border-left:var(--bw) solid var(--line)}
+.retro .panel{border-left:1px solid var(--acc)}
+.pgif{height:150px;position:relative;overflow:hidden}
+.pgif .g{position:absolute;inset:0}
+.pgif .t{position:absolute;left:18px;bottom:12px;font-size:20px;color:#fff;font-weight:var(--tw);text-transform:var(--case);letter-spacing:var(--track)}
+.retro .pgif .g{background:repeating-linear-gradient(90deg,#14260A 0 6px,#1d3a10 6px 12px)}
+.sala .pgif .g{background:linear-gradient(135deg,#FF7A59,#7a3cff)}
+.juguete .pgif .g{background:radial-gradient(circle at 20px 20px,#fff8 6px,transparent 7px) 0 0/40px 40px,linear-gradient(135deg,#F25C78,#FFB648)}
+.pbody{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
+.slider{height:46px;border-radius:var(--r);background:var(--card);position:relative;overflow:hidden;display:flex;align-items:center;padding:0 16px;font-weight:600}
+.slider i{position:absolute;left:0;top:0;bottom:0;width:60%;background:color-mix(in srgb,var(--acc) 30%,transparent)}
+.slider span{position:relative}
+.juguete .slider{border:var(--bw) solid var(--line)}
+.retro .slider{border:1px solid var(--line)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{padding:12px;border-radius:var(--r);background:var(--card);min-height:66px}
+.tile b{display:block;font-weight:var(--tw);text-transform:var(--case);letter-spacing:var(--track);font-size:15px}
+.tile span{font-size:12px;color:var(--mut)}
+.tile.on{background:var(--acc);color:var(--onacc)} .tile.on span{color:var(--onacc);opacity:.75}
+.juguete .tile{border:var(--bw) solid var(--line);box-shadow:0 4px 0 var(--line)}
+.retro .tile{border:1px solid var(--line)}
+.hints{display:flex;gap:16px;align-items:center;justify-content:center;font-size:14px;color:var(--mut);padding:12px}
+</style>
+</head>
+<body>
+<div class="top">
+  <span>Estilo:</span>
+  <button data-st="sala" class="on">Sala de estar</button>
+  <button data-st="retro">Portátil retro</button>
+  <button data-st="juguete">Juguete</button>
+  <span>Pantalla:</span>
+  <button data-sc="inicio" class="on">Inicio</button>
+  <button data-sc="selector">Selector de apps</button>
+  <button data-sc="panel">Panel de juego</button>
+</div>
+
+<div class="wrap" id="wrap">
+<div class="tab sala" id="tab">
+  <div class="tab-bg"></div>
+
+  <!-- INICIO -->
+  <div class="screen on" id="inicio">
+    <div class="status"><span>21:30</span><div class="bat"><i></i></div><span>72 %</span></div>
+    <div class="home">
+      <div class="card stats">
+        <div class="stat"><b>72 %</b><span>quedan 3 h 10 min</span></div>
+        <div class="stat"><b>6,8 W</b><span>consumo</span></div>
+        <div class="stat"><b>36 °C</b><span>batería</span></div>
+        <div class="stat"><b>165 Hz</b><span>pantalla</span></div>
+        <div class="stat"><b>G8+</b><span>DS4 · 80 %</span></div>
+      </div>
+      <div class="label" style="margin-bottom:12px">En suspensión</div>
+      <div class="row">
+        <div class="card app sel"><div class="shot g1"><span class="badge">Jugando ahora</span></div><div class="n">Wind Waker HD</div><div class="m">Hace un momento</div></div>
+        <div class="card app"><div class="shot g2"></div><div class="n">Pokémon Esmeralda</div><div class="m">Hace 25 min</div></div>
+        <div class="card app"><div class="shot g3"></div><div class="n">Firefox</div><div class="m">Hace 1 h</div></div>
+      </div>
+      <div class="card mem"><span class="h">Memoria</span><div class="bar"><i></i></div><span style="color:var(--mut)">5,6 GB libres</span></div>
+    </div>
+    <div class="dock"><span class="key">LB</span><b class="on">Inicio</b><b>Juegos</b><b>Control</b><b>Ajustes</b><span class="key">RB</span></div>
+  </div>
+
+  <!-- SELECTOR -->
+  <div class="screen" id="selector">
+    <div class="gamebg g1"></div>
+    <div class="sw">
+      <div class="status" style="position:absolute"><span>21:30</span><div class="bat"><i></i></div><span>72 %</span></div>
+      <div class="side" style="left:-8%"><div class="img g4"></div></div>
+      <div class="side" style="right:-8%"><div class="img g2"></div></div>
+      <div class="card big sel"><div class="img g1"><div class="cap"><span class="t">Wind Waker HD</span><span class="key">A</span> abrir <span class="key">X</span> cerrar</div></div></div>
+      <div class="dots"><i></i><i class="on"></i><i></i></div>
+      <div class="label" style="margin:6px 0 10px">Abrir otra app</div>
+      <div class="icons">
+        <div class="ic"><div>★</div>Firefox</div><div class="ic"><div>D</div>Dolphin</div><div class="ic"><div>R</div>RetroArch</div><div class="ic"><div>Y</div>YouTube</div><div class="ic"><div>⋯</div>Todas</div>
+      </div>
+      <div class="swbar"><span class="h" style="font-size:13px;color:var(--mut)">RAM</span><div class="bar" style="flex:0 0 160px"><i></i></div><span style="flex:1"></span><span class="key">B</span> volver al juego</div>
+    </div>
+  </div>
+
+  <!-- PANEL -->
+  <div class="screen" id="panel">
+    <div class="gamebg"></div>
+    <div class="panel">
+      <div class="pgif"><div class="g"></div><div class="t">Wind Waker HD</div></div>
+      <div class="pbody">
+        <div class="slider"><i></i><span>Brillo · 60 %</span></div>
+        <div class="slider"><i style="width:40%"></i><span>Volumen · 40 %</span></div>
+        <div class="label">Juego</div>
+        <div class="tiles">
+          <div class="tile sel"><b>Captura</b><span>Guía + RB</span></div>
+          <div class="tile"><b>Grabar</b><span>Guía + LT</span></div>
+          <div class="tile on"><b>Rendimiento</b><span>Equilibrado</span></div>
+          <div class="tile"><b>Frecuencia</b><span>165 Hz</span></div>
+        </div>
+        <div class="label">Pantalla y conexión</div>
+        <div class="tiles"><div class="tile on"><b>WiFi</b><span>Casa</span></div><div class="tile"><b>Rotar</b><span>Horizontal</span></div></div>
+        <div style="flex:1"></div>
+        <div class="hints"><span class="key">A</span> elegir <span class="key">B</span> cerrar</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="note" id="note"></div>
+
+<script>
+const notes={
+ sala:'<b>Sala de estar</b> · Lexend (ancha, tranquila) en pizarra con coral. Tarjetas con sombra suave, esquinas medianas. Se siente como la interfaz de una consola de sala moderna, sin copiar ninguna.',
+ retro:'<b>Portátil retro</b> · Chakra Petch en mayúsculas espaciadas, verde fósforo y rayitas de pantalla vieja. Esquinas casi rectas y bordes finos. Más carácter, el más distinto a todo lo que hay.',
+ juguete:'<b>Juguete</b> · Fredoka redonda, bordes gruesos con sombra sólida tipo calcomanía y colores alegres sobre papel. Lo más cercano al encanto de la Wii U, pero propio.'
+};
+const tab=document.getElementById('tab');
+function setStyle(s){tab.className='tab '+s;document.querySelectorAll('[data-st]').forEach(b=>b.classList.toggle('on',b.dataset.st===s));document.getElementById('note').innerHTML=notes[s]}
+function setScreen(s){document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===s));document.querySelectorAll('[data-sc]').forEach(b=>b.classList.toggle('on',b.dataset.sc===s))}
+document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>setStyle(b.dataset.st));
+document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>setScreen(b.dataset.sc));
+setStyle('sala');
+function fit(){const k=Math.min(1,(window.innerWidth*0.96)/1220);tab.style.transform='scale('+k+')';document.getElementById('wrap').style.height=(760*k+14)+'px'}
+window.addEventListener('resize',fit);fit();
+</script>
+</body>
+</html>
