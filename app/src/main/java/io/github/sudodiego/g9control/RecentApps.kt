@@ -46,7 +46,7 @@ object RecentApps {
         val list = (listOf(pkg) + list(ctx).filter { it != pkg }).take(MAX)
         // Cuántas veces se abrió (no se borra al cerrarla): la fila "Abrir otra app" del selector pone primero las más usadas.
         sp(ctx).edit().putString("list", list.joinToString(",")).putLong("at_$pkg", System.currentTimeMillis())
-            .putInt("n_$pkg", sp(ctx).getInt("n_$pkg", 0) + 1).apply()
+            .putInt("n_$pkg", sp(ctx).getInt("n_$pkg", 0) + 1).remove("gone_$pkg").apply()
     }
 
     /** Favoritas del selector de apps (Y las fija o las quita), en el orden en que se fijaron. */
@@ -102,13 +102,42 @@ object RecentApps {
 
     /** Quitarla de la lista (se cerró desde el panel). Vuelve a aparecer si se abre de nuevo. */
     fun forget(ctx: Context, pkg: String) {
+        // Quién la quitó (si una vuelve a desaparecer sola, el registro dice desde dónde).
+        android.util.Log.i(AutoModeService.TAG, "recientes: se quita $pkg", Throwable("desde"))
+        systemList = systemList?.minus(pkg)
+        // Android deja su tarjeta en Recientes aunque se cierre: se anota para no volver a mostrarla hasta que se abra.
+        sp(ctx).edit().putBoolean("gone_$pkg", true).apply()
         tasks.remove(pkg)
         AppThumbs.forget(ctx, pkg)
         sp(ctx).edit().putString("list", list(ctx).filter { it != pkg }.joinToString(",")).remove("task_$pkg").remove("at_$pkg").apply()
     }
 
-    /** Las recientes que siguen instaladas (una desinstalada salía con el nombre del paquete). */
-    fun list(ctx: Context): List<String> = sp(ctx).getString("list", "")!!.split(',').filter { it.isNotBlank() && appLabel(ctx, it) != null }
+    /**
+     * Las recientes que siguen instaladas (una desinstalada salía con el nombre del paquete). Con Shizuku, las de verdad:
+     * las de Recientes de Android, en su orden ([refreshSystem]); la lista propia se desincronizaba (una vez quedó vacía
+     * con Peanuts Native y Dusklight abiertos). Sin Shizuku, la lista propia.
+     */
+    fun list(ctx: Context): List<String> = systemList?.filter { appLabel(ctx, it) != null }
+        ?: sp(ctx).getString("list", "")!!.split(',').filter { it.isNotBlank() && appLabel(ctx, it) != null }
+
+    /** Lo último leído de Recientes de Android (null = no se pudo: sin Shizuku). */
+    @Volatile private var systemList: List<String>? = null
+
+    /**
+     * Lee Recientes de Android con Shizuku (`dumpsys activity recents`): las tareas con su actividad, la más reciente
+     * primero. Solo apps que se abren desde el cajón, sin esta, los launchers ni Game Assistant. Fuera del hilo principal.
+     */
+    suspend fun refreshSystem(ctx: Context) {
+        if (Shell.state != Shell.State.READY) { systemList = null; return }
+        val out = Shell.run("dumpsys activity recents") ?: return
+        val pm = ctx.packageManager
+        val home = homes ?: pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            .map { it.activityInfo.packageName }.toSet().also { homes = it }
+        systemList = Regex("""realActivity=\{([A-Za-z0-9_.]+)/""").findAll(out).map { it.groupValues[1] }.distinct()
+            .filter { it != ctx.packageName && it !in home && it != ZuiGame.PACKAGE && !it.startsWith("com.android.systemui") &&
+                pm.getLaunchIntentForPackage(it) != null && !sp(ctx).getBoolean("gone_$it", false) }
+            .take(MAX).toList()
+    }
 
     fun label(ctx: Context, pkg: String) = appLabel(ctx, pkg) ?: pkg
 

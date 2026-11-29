@@ -401,7 +401,10 @@ private fun HomeShelf(s: AppState, a: MainActivity) {
     var tick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(5000); tick++ } }
     var closedNow by remember { mutableStateOf(setOf<String>()) }
-    val recents = remember(tick, closedNow) { RecentApps.list(a).filter { it != a.packageName && it !in closedNow }.take(5) }
+    // Cada 5 s se relee Recientes de Android (con Shizuku) antes de armar el estante.
+    var read by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tick) { RecentApps.refreshSystem(a); read++ }
+    val recents = remember(read, closedNow) { RecentApps.list(a).filter { it != a.packageName && it !in closedNow }.take(5) }
     // Con Shizuku: cuáles ya no están corriendo (Android las cerró). Sin él no se puede saber.
     var dead by remember { mutableStateOf(setOf<String>()) }
     LaunchedEffect(tick, recents) {

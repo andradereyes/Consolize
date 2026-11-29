@@ -185,6 +185,9 @@ class GamePanel(private val svc: AutoModeService) {
         // Con Shizuku: cuáles de las abiertas ya no están corriendo (Android las cerró por memoria, como Dusklight una
         // noche). Sin Shizuku Android no deja saber si otra app sigue viva.
         if (Shell.state == Shell.State.READY) scope.launch {
+            // Primero lo que de verdad está en Recientes de Android, y después cuáles de esas ya no corren.
+            RecentApps.refreshSystem(svc)
+            if (switcher && isOpen && !allApps) { val sel = ui.sel; ui.items = items(); ui.sel = sel.coerceIn(0, (ui.items.size - 1).coerceAtLeast(0)) }
             val pkgs = ui.items.mapNotNull { it.pkg }
             val dead = pkgs.filter { Shell.run(Shell.pidof(it)).isNullOrBlank() }.toSet()
             if (switcher && isOpen) ui.closed = dead
