@@ -90,6 +90,19 @@ def packs():
         'open':   (fade(tone(0.6, [(0, 523), (0.09, 784)], 0.09, mar, attack=0.004)), -8),
         'exit':   (fade(tone(0.62, [(0, 659), (0.08, 494), (0.16, 330)], 0.08, mar)), -7),
     }
+    # Suave: al estilo de las interfaces de consola de hoy (tranquilas, casi sin tono): senos puros con ataque blando,
+    # muy cortos y bajos de volumen; moverse es un "toc" apagado, cambiar de sección un soplo de aire. Hechos desde cero.
+    pure = ((1, 1.0), (2, 0.06))
+    def airy(dur, decay, seed):
+        return noise_tick(dur, decay, cutoff=0.06, seed=seed)
+    P['suave'] = {
+        'move':   (fade(mix(tone(0.07, [(0, 620)], 0.012, pure, attack=0.003), [v * 0.25 for v in airy(0.07, 0.008, 3)]), 30), -17),
+        'select': (fade(tone(0.2, [(0, 698)], 0.045, pure, glide=0.08, attack=0.004), 80), -12),
+        'back':   (fade(tone(0.2, [(0, 587)], 0.045, pure, glide=-0.1, attack=0.004), 80), -13),
+        'tab':    (fade(mix([v * 0.6 for v in airy(0.16, 0.05, 7)], tone(0.16, [(0, 466)], 0.035, pure, attack=0.006)), 70), -15),
+        'open':   (fade(tone(0.42, [(0, 587), (0.07, 880)], 0.09, pure, attack=0.012), 140), -12),
+        'exit':   (fade(tone(0.42, [(0, 880), (0.07, 587)], 0.09, pure, attack=0.012), 140), -12),
+    }
     return P
 
 if __name__ == '__main__':

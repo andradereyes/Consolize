@@ -21,13 +21,15 @@ import androidx.compose.runtime.setValue
  * a R.raw van escritas (no por nombre): así la reducción de recursos de la versión publicada no los borra.
  */
 enum class NavPack {
-    // Madera es el clásico de Consolize (va primero); los de siempre quedan como "Original". Los nombres guardados no cambian.
-    WOOD, BUBBLE, CLASSIC;
+    // Suave (tranquilos, como las interfaces de consola de hoy) va primero y es el de por defecto; Madera es el clásico de
+    // Consolize y los de siempre quedan como "Original". Los nombres guardados no cambian.
+    SOFT, WOOD, BUBBLE, CLASSIC;
     val label get() = when (this) {
-        CLASSIC -> tr("Original", "Original"); BUBBLE -> tr("Burbuja", "Bubble"); WOOD -> tr("Clásico", "Classic")
+        SOFT -> tr("Suave", "Soft"); CLASSIC -> tr("Original", "Original"); BUBBLE -> tr("Burbuja", "Bubble"); WOOD -> tr("Clásico", "Classic")
     }
     /** Mover, elegir, volver, sección, abrir el panel y salir. */
     val raw: List<Int> get() = when (this) {
+        SOFT -> listOf(R.raw.nav_suave_move, R.raw.nav_suave_select, R.raw.nav_suave_back, R.raw.nav_suave_tab, R.raw.nav_suave_open, R.raw.nav_suave_exit)
         CLASSIC -> listOf(R.raw.nav_move, R.raw.nav_select, R.raw.nav_back, R.raw.nav_tab, R.raw.nav_open, R.raw.nav_exit)
         BUBBLE -> listOf(R.raw.nav_burbuja_move, R.raw.nav_burbuja_select, R.raw.nav_burbuja_back, R.raw.nav_burbuja_tab, R.raw.nav_burbuja_open, R.raw.nav_burbuja_exit)
         WOOD -> listOf(R.raw.nav_madera_move, R.raw.nav_madera_select, R.raw.nav_madera_back, R.raw.nav_madera_tab, R.raw.nav_madera_open, R.raw.nav_madera_exit)
