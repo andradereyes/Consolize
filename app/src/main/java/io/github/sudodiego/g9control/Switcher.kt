@@ -65,32 +65,36 @@ internal fun SwitcherStrip(ui: PanelUi, onPick: (Int) -> Unit, onOutside: () -> 
                 if (recent.isEmpty()) Text(tr("No hay otras apps abiertas", "No other apps open"), fontSize = 20.sp, color = Color.White.copy(alpha = 0.6f))
                 else Carousel(ui, recent, lastRecent, onCards, onPick)
             }
-            if (apps.isNotEmpty()) AppsRow(ui, apps, onPick)
+            // Dónde se está entre las abiertas: un punto por app, el de la elegida alargado.
+            if (recent.size > 1) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    recent.forEach { i ->
+                        val on = i == lastRecent
+                        val w by animateDpAsState(if (on) 28.dp else 8.dp, label = "punto")
+                        Box(Modifier.width(w).height(8.dp).clip(RoundedCornerShape(4.dp))
+                            .background(if (on) PANEL_ACCENT else Color.White.copy(alpha = 0.3f)))
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+            }
+            if (apps.isNotEmpty()) {
+                // Qué hace cada botón en la fila de abajo, solo mientras se está en ella (no ocupa lugar si no).
+                Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
+                    if (!onCards) ButtonHints(tr("A abrir · Y favorita", "A open · Y favorite"), Color.White, fontSize = 13)
+                }
+                AppsRow(ui, apps, onPick)
+            }
             Spacer(Modifier.height(18.dp))
             BottomBar(ui)
         }
     }
 }
 
-/** Arriba: LB · íconos de las abiertas (la elegida con fondo) · RB, y a la derecha la batería y la hora. */
+/** Arriba, solo la batería y la hora (a la derecha). Las abiertas se recorren con LB/RB o la cruceta; los puntos van bajo la tarjeta. */
 @Composable
-private fun TopStrip(ui: PanelUi, recent: List<Int>, current: Int, onCards: Boolean, onPick: (Int) -> Unit) {
+private fun TopStrip(ui: PanelUi, @Suppress("UNUSED_PARAMETER") recent: List<Int>, @Suppress("UNUSED_PARAMETER") current: Int,
+    @Suppress("UNUSED_PARAMETER") onCards: Boolean, @Suppress("UNUSED_PARAMETER") onPick: (Int) -> Unit) {
     Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 18.dp)) {
-        if (recent.isNotEmpty()) Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KeyChip("LB")
-            recent.forEach { i ->
-                val sel = i == current
-                Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp))
-                    .background(if (sel) Color.White.copy(alpha = if (onCards) 0.16f else 0.08f) else Color.Transparent)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPick(i) },
-                    contentAlignment = Alignment.Center) {
-                    ui.items[i].appIcon?.let { Image(it, null, Modifier.size(34.dp).clip(RoundedCornerShape(9.dp))
-                        .graphicsLayer { alpha = if (sel) 1f else 0.6f }) }
-                }
-            }
-            KeyChip("RB")
-        }
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
             if (ui.battery >= 0) {
                 BatteryGlyph(ui.battery, ui.charging, ui.bypass, ui.held, ink = Color.White, accent = PANEL_ACCENT)
@@ -146,22 +150,22 @@ private fun SwitcherCard(item: PanelItem, selected: Boolean, focused: Boolean, w
     Column(modifier.width(width).graphicsLayer { scaleX = scale; scaleY = scale }.clip(shape)
         .border(if (selected) 4.dp else 2.dp, edge, shape).background(Color(0xFF11151F))
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)) {
-        // Encabezado: ícono y nombre (y hace cuánto, chico a la derecha).
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            item.appIcon?.let { Image(it, null, Modifier.size(if (selected) 40.dp else 30.dp).clip(RoundedCornerShape(10.dp))); Spacer(Modifier.width(14.dp)) }
-            Text(item.label, Modifier.weight(1f), fontSize = if (selected) 26.sp else 18.sp, fontWeight = FontWeight.SemiBold,
-                color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (selected) item.sub?.let { Text(it, fontSize = 14.sp, color = Color.White.copy(alpha = 0.55f)) }
-        }
+        // Como una carátula: la imagen llena la tarjeta y el ícono y el nombre van encima, abajo, sobre una sombra.
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
             .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.45f), Color(0xFF151B2E)))), contentAlignment = Alignment.Center) {
             if (item.thumb != null) Image(item.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else item.appIcon?.let { Image(it, null, Modifier.size(if (selected) 110.dp else 70.dp).clip(RoundedCornerShape(26.dp))) }
-            // Los botones dentro de la tarjeta, abajo a la izquierda, sobre una sombra para que se lean en cualquier imagen.
-            if (focused && !item.danger) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
-                Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))))
-                    .padding(horizontal = 18.dp, vertical = 14.dp)) {
-                    ButtonHints(tr("A abrir · X cerrar", "A open · X close"), Color.White, fontSize = 18)
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+                Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
+                    .padding(start = 18.dp, end = 18.dp, top = 28.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    item.appIcon?.let { Image(it, null, Modifier.size(if (selected) 40.dp else 28.dp).clip(RoundedCornerShape(10.dp))); Spacer(Modifier.width(12.dp)) }
+                    Column(Modifier.weight(1f)) {
+                        Text(item.label, fontSize = if (selected) 24.sp else 16.sp, fontWeight = FontWeight.SemiBold,
+                            color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (selected) item.sub?.let { Text(it, fontSize = 13.sp, color = Color.White.copy(alpha = 0.65f)) }
+                    }
+                    // Los botones, a la derecha de la misma franja (solo en la elegida).
+                    if (focused && !item.danger) ButtonHints(tr("A abrir · X cerrar", "A open · X close"), Color.White, fontSize = 16)
                 }
             }
             // A punto de cerrarse: la imagen se tiñe de rojo y la pregunta va encima.
@@ -193,16 +197,21 @@ private fun AppsRow(ui: PanelUi, apps: List<Int>, onPick: (Int) -> Unit) {
 @Composable
 private fun BottomBar(ui: PanelUi) {
     val col = when (ui.memLevel) { Memory.Level.OK -> SW_OK; Memory.Level.LOW -> SW_WARN; Memory.Level.CRITICAL -> SW_BAD }
-    Box(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.06f)).padding(horizontal = 28.dp, vertical = 16.dp)) {
-        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
+    // La memoria (con su aviso, que puede ser largo) ocupa lo que haya a la izquierda; B va a la derecha. Antes B iba al
+    // centro y el aviso le pasaba por encima.
+    Row(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.06f)).padding(horizontal = 28.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text("RAM", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
             Spacer(Modifier.width(10.dp))
             Box(Modifier.width(140.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.15f))) {
                 Box(Modifier.fillMaxWidth(ui.memUsed.coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(col))
             }
-            ui.memNote?.let { Spacer(Modifier.width(12.dp)); Text(it, fontSize = 14.sp, color = col, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+            ui.memNote?.let { Spacer(Modifier.width(12.dp)); Text(it, fontSize = 14.sp, color = col, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        ButtonHints(tr("B volver al juego", "B back to the game"), Color.White, Modifier.align(Alignment.Center), fontSize = 17)
+        Spacer(Modifier.width(24.dp))
+        ButtonHints(tr("B volver al juego", "B back to the game"), Color.White, fontSize = 17)
     }
 }
 
@@ -219,7 +228,7 @@ private fun AllAppsGrid(ui: PanelUi, onPick: (Int) -> Unit) {
             items(ui.items.size) { i -> Box(contentAlignment = Alignment.Center) { SwitcherApp(ui.items[i], i == ui.sel) { onPick(i) } } }
         }
         Spacer(Modifier.height(12.dp))
-        ButtonHints(tr("A abrir · B volver", "A open · B back"), Color.White)
+        ButtonHints(tr("A abrir · Y favorita · B volver", "A open · Y favorite · B back"), Color.White)
     }
 }
 
@@ -279,6 +288,11 @@ private fun SwitcherApp(item: PanelItem, selected: Boolean, onClick: () -> Unit)
             // Sin ícono de app: es "Todas las apps" (su propio ícono).
             item.appIcon?.let { Image(it, null, Modifier.size(58.dp).clip(RoundedCornerShape(14.dp))) }
                 ?: Icon(item.icon, null, Modifier.size(38.dp), tint = Color.White)
+            // Favorita (fijada con Y): una estrella en la esquina.
+            if (item.active) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp).clip(RoundedCornerShape(10.dp))
+                .background(accent), contentAlignment = Alignment.Center) {
+                Text("★", fontSize = 12.sp, color = Color(0xFF14203A))
+            }
         }
         Spacer(Modifier.height(8.dp))
         Text(item.label, fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,

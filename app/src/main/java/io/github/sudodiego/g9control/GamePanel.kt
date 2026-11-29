@@ -756,8 +756,11 @@ class GamePanel(private val svc: AutoModeService) {
             return true
         }
         // En el selector, X cierra la app elegida (como en las consolas); Y no hace nada.
+        // En el selector: X cierra una app abierta; Y fija o quita una app de abajo como favorita.
         if (switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_X || e.keyCode == KeyEvent.KEYCODE_BUTTON_Y)) {
-            if (e.keyCode == KeyEvent.KEYCODE_BUTTON_X && e.repeatCount == 0) item?.alt?.invoke()
+            val open = item?.section == PanelRow.RECENT
+            if (e.repeatCount == 0 && ((e.keyCode == KeyEvent.KEYCODE_BUTTON_X && open) || (e.keyCode == KeyEvent.KEYCODE_BUTTON_Y && !open)))
+                item?.alt?.invoke()
             return true
         }
         // Sonidos de navegación del panel (si se pidieron también aquí).
@@ -997,13 +1000,19 @@ class GamePanel(private val svc: AutoModeService) {
     /** Selector de apps mostrando "Todas las apps" (la cuadrícula completa); B vuelve a la fila corta. */
     private var allApps = false
 
-    /** Los ítems de la cuadrícula de todas las apps (sin la de ahora). */
+    /** Una app para abrir en el selector: A la abre; Y la fija como favorita (o la quita), marcada con [PanelItem.active]. */
+    private fun appItem(pkg: String) = PanelItem(RecentApps.label(svc, pkg), Icons.Outlined.Layers, PanelRow.MENU,
+        appIcon = RecentApps.icon(svc, pkg), active = pkg in RecentApps.favorites(svc),
+        alt = {
+            RecentApps.toggleFavorite(svc, pkg)
+            val sel = ui.sel
+            if (allApps) refreshAll() else ui.items = items()
+            ui.sel = sel.coerceAtMost(ui.items.size - 1)
+        }) { hide(); RecentApps.open(svc, pkg) }
+
+    /** Los ítems de la cuadrícula de todas las apps (sin la de ahora), por nombre con los juegos primero. */
     private fun refreshAll() {
-        ui.items = RecentApps.launchable(svc).filter { it != svc.foregroundApp }.map { pkg ->
-            PanelItem(RecentApps.label(svc, pkg), Icons.Outlined.Layers, PanelRow.MENU, appIcon = RecentApps.icon(svc, pkg)) {
-                hide(); RecentApps.open(svc, pkg)
-            }
-        }
+        ui.items = RecentApps.launchable(svc).filter { it != svc.foregroundApp }.map { appItem(it) }
     }
 
     /** De "Todas las apps" a la fila corta, con la selección en "Todas las apps". */
@@ -1036,14 +1045,12 @@ class GamePanel(private val svc: AutoModeService) {
         // El selector: las recientes y, en otra fila, todas las apps para abrir una nueva (una guía, el navegador…).
         if (switcher) {
             val skip = recents.toSet() + listOfNotNull(svc.foregroundApp)
-            val all = RecentApps.launchable(svc).filter { it !in skip }
-            fun app(pkg: String) = PanelItem(RecentApps.label(svc, pkg), Icons.Outlined.Layers, PanelRow.MENU, appIcon = RecentApps.icon(svc, pkg)) {
-                hide(); RecentApps.open(svc, pkg)
-            }
-            // Una fila corta (los juegos primero) y al final "Todas las apps", que abre la lista completa aparte: la fila con
-            // todas era demasiado larga para recorrerla con la cruceta.
-            all.take(SWITCHER_APPS).forEach { add(app(it)) }
-            if (all.size > SWITCHER_APPS) add(PanelItem(tr("Todas las apps", "All apps"), Icons.Outlined.Layers, PanelRow.MENU) {
+            val all = RecentApps.preferred(svc, RecentApps.launchable(svc).filter { it !in skip })
+            // Una fila corta (las favoritas y las más abiertas; solo las que caben en el ancho, si no se aplastaban) y al
+            // final "Todas las apps", que abre la lista completa aparte.
+            val fit = ((svc.resources.configuration.screenWidthDp - 80) / 122 - 1).coerceIn(3, SWITCHER_APPS)
+            all.take(fit).forEach { add(appItem(it)) }
+            if (all.size > fit) add(PanelItem(tr("Todas las apps", "All apps"), Icons.Outlined.Layers, PanelRow.MENU) {
                 allApps = true; ui.allApps = true; refreshAll(); ui.sel = 0
             })
             return@buildList

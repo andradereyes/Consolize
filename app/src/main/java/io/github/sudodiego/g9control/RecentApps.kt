@@ -44,7 +44,28 @@ object RecentApps {
             .map { it.activityInfo.packageName }.toSet().also { homes = it }
         if (pkg in home || ctx.packageManager.getLaunchIntentForPackage(pkg) == null) return
         val list = (listOf(pkg) + list(ctx).filter { it != pkg }).take(MAX)
-        sp(ctx).edit().putString("list", list.joinToString(",")).putLong("at_$pkg", System.currentTimeMillis()).apply()
+        // Cuántas veces se abrió (no se borra al cerrarla): la fila "Abrir otra app" del selector pone primero las más usadas.
+        sp(ctx).edit().putString("list", list.joinToString(",")).putLong("at_$pkg", System.currentTimeMillis())
+            .putInt("n_$pkg", sp(ctx).getInt("n_$pkg", 0) + 1).apply()
+    }
+
+    /** Favoritas del selector de apps (Y las fija o las quita), en el orden en que se fijaron. */
+    fun favorites(ctx: Context): List<String> = sp(ctx).getString("favs", "")!!.split(',').filter { it.isNotBlank() }
+    fun toggleFavorite(ctx: Context, pkg: String) {
+        val f = favorites(ctx)
+        sp(ctx).edit().putString("favs", (if (pkg in f) f - pkg else f + pkg).joinToString(",")).apply()
+    }
+
+    /**
+     * Las apps para la fila corta del selector, de [candidates] (ya en orden: juegos primero y por nombre): las favoritas
+     * primero, después las más abiertas y al final el resto en su orden.
+     */
+    fun preferred(ctx: Context, candidates: List<String>): List<String> {
+        val favs = favorites(ctx).filter { it in candidates }
+        val p = sp(ctx)
+        val rest = candidates.filter { it !in favs }.withIndex()
+            .sortedWith(compareByDescending<IndexedValue<String>> { p.getInt("n_${it.value}", 0) }.thenBy { it.index }).map { it.value }
+        return favs + rest
     }
 
     /** Cuándo estuvo al frente por última vez (ms, reloj de pared); 0 = no se sabe (anotada antes de guardarlo). */
