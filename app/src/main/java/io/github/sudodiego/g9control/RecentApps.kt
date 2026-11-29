@@ -53,6 +53,7 @@ object RecentApps {
     /** Quitarla de la lista (se cerró desde el panel). Vuelve a aparecer si se abre de nuevo. */
     fun forget(ctx: Context, pkg: String) {
         tasks.remove(pkg)
+        AppThumbs.forget(ctx, pkg)
         sp(ctx).edit().putString("list", list(ctx).filter { it != pkg }.joinToString(",")).remove("task_$pkg").remove("at_$pkg").apply()
     }
 

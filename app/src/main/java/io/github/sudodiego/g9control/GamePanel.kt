@@ -171,12 +171,15 @@ class GamePanel(private val svc: AutoModeService) {
     fun showSwitcher() {
         val others = RecentApps.list(svc).filter { it != svc.foregroundApp && it != RaProxy.PACKAGE && it != Shell.PACKAGE }
         if (others.isEmpty()) { toast(tr("No hay otras apps abiertas", "No other apps open")); return }
+        // Con el panel abierto, se cierra primero: el selector tiene su propia ventana (ancha, con tarjetas grandes).
+        if (isOpen && !switcher) hide()
         switcher = true
         changedAt = android.os.SystemClock.uptimeMillis()
         showNow()   // sin "juego en pausa": tiene que abrir al instante
     }
 
     fun show() {
+        if (switcher && isOpen) hide()
         switcher = false
         changedAt = android.os.SystemClock.uptimeMillis()
         if (!ThemeState.freezesGame || isOpen) return showNow()
@@ -224,6 +227,7 @@ class GamePanel(private val svc: AutoModeService) {
         // Para el tema "Sistema" del panel.
         ThemeState.systemDark = (svc.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
+        grabThumb()
         inPerfMenu = false
         ui.editing = false
         recentStart = 0
@@ -271,6 +275,19 @@ class GamePanel(private val svc: AutoModeService) {
             val changed = mode != ZuiGame.knownPerf(app)
             ZuiGame.rememberPerf(app, mode)
             if (changed && isOpen && inPerfMenu) showPerfMenu()
+        }
+    }
+
+    /**
+     * La imagen de la app de ahora para el selector y para Inicio (se ve la próxima vez que se quiera volver a ella).
+     * Solo la ventana de la app (Android 14+): así no sale el panel que se está abriendo encima.
+     */
+    private fun grabThumb() {
+        val pkg = svc.foregroundApp ?: return
+        if (Build.VERSION.SDK_INT < 34 || pkg == svc.packageName) return
+        scope.launch {
+            val shot = screenshotDisplay() ?: return@launch
+            withContext(Dispatchers.IO) { AppThumbs.save(svc, pkg, shot) }
         }
     }
 
@@ -792,6 +809,8 @@ class GamePanel(private val svc: AutoModeService) {
     }
 
     private fun moveGridInner(dx: Int, dy: Int) {
+        // El selector es una sola fila: ← → recorren las apps, ↑ ↓ no hacen nada.
+        if (switcher) { if (dx != 0) ui.sel = (ui.sel + dx).coerceIn(0, (ui.items.size - 1).coerceAtLeast(0)); return }
         val rows = panelRows(ui.items)
         val r = rows.indexOfFirst { ui.sel in it }.takeIf { it >= 0 } ?: return
         val c = rows[r].indexOf(ui.sel)
@@ -916,12 +935,14 @@ class GamePanel(private val svc: AutoModeService) {
         recentStart = recentStart.coerceIn(0, (recents.size - COLUMNS).coerceAtLeast(0))
         ui.recentInfo = if (recents.size > COLUMNS) tr("${recentStart + 1}–${minOf(recentStart + COLUMNS, recents.size)} de ${recents.size}",
             "${recentStart + 1}–${minOf(recentStart + COLUMNS, recents.size)} of ${recents.size}") else null
-        recents.drop(recentStart).take(COLUMNS).forEach { pkg ->
+        // En el selector van todas en una fila (se desplaza sola); en el panel, de a [COLUMNS].
+        (if (switcher) recents else recents.drop(recentStart).take(COLUMNS)).forEach { pkg ->
             val armed = closeArmed == pkg
             val item = PanelItem(RecentApps.label(svc, pkg), Icons.Outlined.Layers, PanelRow.RECENT,
                 sub = if (armed) (if (switcher) tr("¿Cerrar? Pulsa X", "Close? Press X") else tr("¿Cerrar? Pulsa Y", "Close? Press Y"))
                     else tr("Volver", "Resume"),
-                danger = armed, appIcon = RecentApps.icon(svc, pkg), alt = { closeRecent(pkg) }) { hide(); RecentApps.open(svc, pkg) }
+                danger = armed, appIcon = RecentApps.icon(svc, pkg), thumb = if (switcher) AppThumbs.get(svc, pkg) else null,
+                alt = { closeRecent(pkg) }) { hide(); RecentApps.open(svc, pkg) }
             // En el selector salen siempre (aunque se hayan ocultado del panel).
             if (switcher) add(item) else addTile(PanelTile.RECENTS, item)
         }
@@ -1834,6 +1855,7 @@ class GamePanel(private val svc: AutoModeService) {
     }
 
     private fun create() {
+        if (switcher) return createSwitcher()
         val o = OverlayOwner().also { it.start() }
         val cv = ComposeView(svc).apply {
             setViewTreeLifecycleOwner(o)
@@ -1892,6 +1914,27 @@ class GamePanel(private val svc: AutoModeService) {
         }
         cv.setOnTouchListener { _, ev -> if (ev.action == MotionEvent.ACTION_OUTSIDE) { hide(); true } else false }
         runCatching { wm.addView(cv, lp) }.onSuccess { view = cv; owner = o; params = lp }.onFailure { o.destroy() }
+    }
+
+    /**
+     * La ventana del selector de apps: todo el ancho y alto (oscurece el juego), con las tarjetas al centro. Tocar fuera
+     * de una tarjeta lo cierra; tocar una cambia a esa app.
+     */
+    private fun createSwitcher() {
+        val o = OverlayOwner().also { it.start() }
+        val cv = ComposeView(svc).apply {
+            setViewTreeLifecycleOwner(o)
+            setViewTreeSavedStateRegistryOwner(o)
+            setContent { AppFont {
+                SwitcherStrip(ui, onPick = { i -> poke(); ui.sel = i; ui.items.getOrNull(i)?.run?.invoke() }, onOutside = { hide() })
+            } }
+        }
+        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.CENTER; windowAnimations = android.R.style.Animation_Toast }
+        runCatching { wm.addView(cv, lp) }.onSuccess { view = cv; owner = o; params = null }.onFailure { o.destroy() }
     }
 
     private var params: WindowManager.LayoutParams? = null

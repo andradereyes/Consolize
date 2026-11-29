@@ -472,7 +472,11 @@ private fun SuspendedCard(a: MainActivity, pkg: String, first: Boolean, running:
         Column(Modifier.padding(14.dp)) {
             Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(16.dp))
                 .background(MaterialTheme.colorScheme.primary.copy(alpha = if (focused) 0.22f else 0.10f)), contentAlignment = Alignment.Center) {
-                if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)))
+                // La última imagen de la app (como en el selector de apps), o su ícono si todavía no hay.
+                val thumb = remember(pkg) { AppThumbs.get(a, pkg) }
+                if (thumb != null) androidx.compose.foundation.Image(thumb, null, Modifier.fillMaxSize(),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                else if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)))
                 if (first && running != false) Text(tr("Jugando ahora", "Playing now"),
                     Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(8.dp))
                         .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp),

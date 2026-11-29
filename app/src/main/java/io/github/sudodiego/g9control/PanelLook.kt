@@ -139,6 +139,8 @@ internal class PanelItem(
     val set: ((Float) -> Unit)? = null, val hint: String? = null,
     /** Ícono de una app (recientes) en vez del de [icon]. */
     val appIcon: androidx.compose.ui.graphics.ImageBitmap? = null,
+    /** La última imagen de la app (selector de apps), si se tomó alguna. */
+    val thumb: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** En rojo: lo que va a pasar no se deshace (cerrar una reciente, a la espera de confirmar). */
     val danger: Boolean = false,
     /** Línea de abajo mientras está elegido (qué hacen A e Y): así [sub] dice solo el estado y no se corta. */
