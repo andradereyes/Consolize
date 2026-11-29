@@ -744,6 +744,16 @@ class GamePanel(private val svc: AutoModeService) {
             // En el selector, B con la pregunta de cerrar a la vista es "no" (no sale del selector).
             if (switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_B || e.keyCode == KeyEvent.KEYCODE_BACK)) return true
         }
+        // Panel lateral: LB y RB cambian de pestaña (como en toda la app: LB/RB cambian de sección).
+        if (ThemeState.panelSide && !switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || e.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
+            if (e.repeatCount == 0) {
+                val tabs = quickTabs(ui.items, ui.sub)
+                val t = tabs.indexOfFirst { ui.sel in it }.coerceAtLeast(0)
+                val n = (t + if (e.keyCode == KeyEvent.KEYCODE_BUTTON_R1) 1 else -1).coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+                if (n != t) { ui.sel = tabs[n].first(); ui.editing = false; UiSounds.play(svc, UiSounds.Kind.TAB, panel = true) }
+            }
+            return true
+        }
         // En el selector, LB y RB pasan de una app abierta a otra (como en el cambiador de tareas de una consola).
         if (switcher && !allApps && (e.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || e.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
             val recent = ui.items.indices.filter { ui.items[it].section == PanelRow.RECENT }
@@ -856,6 +866,16 @@ class GamePanel(private val svc: AutoModeService) {
     private fun moveGridInner(dx: Int, dy: Int) {
         // El selector son dos filas: las recientes y todas las apps. ← → dentro de la fila; ↑ ↓ de una a la otra (a la
         // misma posición, o la última si la otra es más corta).
+        // Panel lateral (pestañas y filas): ↑ ↓ recorren las filas de la pestaña; ← → mueven la barra elegida (brillo,
+        // volumen) sin tener que entrar con A. Las pestañas se cambian con LB/RB (ver onKey).
+        if (ThemeState.panelSide && !switcher) {
+            val tabs = quickTabs(ui.items, ui.sub)
+            val rows = tabs.firstOrNull { ui.sel in it } ?: tabs.firstOrNull() ?: return
+            val c = rows.indexOf(ui.sel).coerceAtLeast(0)
+            if (dy != 0) ui.sel = rows[(c + dy).coerceIn(0, rows.size - 1)]
+            else if (dx != 0 && ui.items.getOrNull(ui.sel)?.adjust != null) adjustSel(dx)
+            return
+        }
         // Todas las apps: una cuadrícula de [SWITCHER_COLS] columnas.
         if (switcher && allApps) {
             val n = ui.items.size; if (n == 0) return

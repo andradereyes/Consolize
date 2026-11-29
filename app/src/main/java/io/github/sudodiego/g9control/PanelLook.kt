@@ -282,6 +282,8 @@ internal class PanelUi {
     var memUsed by mutableStateOf(0f)
     /** Selector de apps mostrando la cuadrícula de todas las apps. */
     var allApps by mutableStateOf(false)
+    /** Panel lateral: la pestaña abierta (ver [quickTabs]). */
+    var tab by mutableIntStateOf(0)
     var page: ((Int) -> Unit)? = null
 }
 
@@ -354,7 +356,7 @@ internal val CARD_PAD = 22.dp
  */
 @Composable
 internal fun PanelCard(ui: PanelUi, modifier: Modifier = Modifier, onPick: (Int) -> Unit, onSet: (Int, Float) -> Unit) {
-    if (ThemeState.panelSide) { SidePanelCard(ui, modifier, onPick, onSet); return }
+    if (ThemeState.panelSide) { QuickPanelCard(ui, modifier, onPick, onSet); return }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val dims = panelDims(ctx)
     val width = dims.width - CARD_PAD * 2
@@ -485,6 +487,139 @@ private fun SidePanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Unit
         }
       }
       }
+    }
+}
+
+/**
+ * Las pestañas del panel lateral (índices de [items] por pestaña): lo rápido (brillo, volumen y lo del juego), pantalla y
+ * conexión, recientes y Android. Solo las que tienen algo. En un submenú, una sola con todo.
+ */
+internal fun quickTabs(items: List<PanelItem>, sub: Boolean): List<List<Int>> {
+    if (sub) return listOf(items.indices.toList())
+    val groups = listOf(setOf(PanelRow.SLIDER, PanelRow.GAME), setOf(PanelRow.SCREEN), setOf(PanelRow.RECENT), setOf(PanelRow.SYSTEM, PanelRow.MENU))
+    return groups.map { g -> items.indices.filter { items[it].section in g } }.filter { it.isNotEmpty() }
+}
+
+/** El ícono de cada pestaña (en el orden de [quickTabs]). */
+private fun quickTabIcon(items: List<PanelItem>, tab: List<Int>): ImageVector = when (items.getOrNull(tab.firstOrNull() ?: -1)?.section) {
+    PanelRow.SLIDER, PanelRow.GAME -> DuoIcons.Sliders
+    PanelRow.SCREEN -> DuoIcons.Sun
+    PanelRow.RECENT -> DuoIcons.Layers
+    else -> DuoIcons.Home
+}
+
+/**
+ * Panel lateral, mezcla de las listas rápidas de Switch y Steam Deck (docs/maquetas/v6.html): arriba la imagen o el GIF
+ * con la app, la hora, la batería y los datos fijados; a la izquierda pestañas con íconos (LB/RB las cambian, como en
+ * toda la app) y a la derecha las filas de la pestaña (ícono en su pastilla, nombre y su estado: barra, interruptor o
+ * valor). Sin títulos de sección. Abajo, los botones.
+ */
+@Composable
+private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Unit, onSet: (Int, Float) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val dims = panelDims(ctx)
+    val shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
+    val tabs = quickTabs(ui.items, ui.sub)
+    val cur = tabs.indexOfFirst { ui.sel in it }.takeIf { it >= 0 } ?: ui.tab.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+    if (ui.tab != cur) ui.tab = cur
+    val rows = tabs.getOrNull(cur).orEmpty()
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    LaunchedEffect(ui.sel, cur) {
+        val at = rows.indexOf(ui.sel).coerceAtLeast(0)
+        val rowPx = with(androidx.compose.ui.unit.Density(ctx)) { 62.dp.toPx() }.toInt()
+        val top = at * rowPx; val view = scroll.viewportSize
+        if (top < scroll.value) scroll.animateScrollTo(top) else if (top + rowPx > scroll.value + view) scroll.animateScrollTo(top + rowPx - view)
+    }
+    Surface(color = PANEL_BG, shape = shape, modifier = modifier.width(dims.width).fillMaxHeight()) {
+        Column(Modifier.fillMaxSize().graphicsLayer { alpha = ui.fade }) {
+            // Cabecera: la imagen o el GIF (si no es un submenú), con la app, la hora, la batería y los datos fijados.
+            Box(Modifier.fillMaxWidth().height(if (ui.sub) 76.dp else 170.dp)) {
+                if (!ui.sub) {
+                    PanelImage(Modifier.matchParentSize())
+                    Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to Color.Transparent, 0.35f to Color.Transparent, 1f to PANEL_BG)))
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(ui.title, color = PANEL_FG, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (!ui.sub) {
+                        if (ui.battery >= 0) { BatteryGlyph(ui.battery, ui.charging, ui.bypass, ui.held); Spacer(Modifier.width(8.dp)) }
+                        Text(ui.clock, color = PANEL_FG, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                }
+                if (!ui.sub && ui.stats) Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp, vertical = 10.dp)) { PanelStats() }
+            }
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                // Pestañas: íconos en pastillas; la abierta, rellena del acento.
+                if (tabs.size > 1) Column(Modifier.width(70.dp).fillMaxHeight().background(Color.Black.copy(alpha = if (light) 0.04f else 0.18f))
+                    .padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    tabs.forEachIndexed { t, idx ->
+                        val on = t == cur
+                        Box(Modifier.size(50.dp).clip(RoundedCornerShape(18.dp)).background(if (on) PANEL_ACCENT else Color.Transparent)
+                            .clickable { idx.firstOrNull()?.let { ui.sel = it } }, contentAlignment = Alignment.Center) {
+                            Icon(quickTabIcon(ui.items, idx), null, Modifier.size(26.dp), tint = if (on) ON_TILE_ON else PANEL_MUTED)
+                        }
+                    }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    rows.forEach { i ->
+                        QuickRow(ui.items[i], i == ui.sel, ui.editing && i == ui.sel, { onPick(i) }) { onSet(i, it) }
+                    }
+                }
+            }
+            PanelFooter(ui, Modifier.align(Alignment.End).padding(horizontal = 22.dp, vertical = 14.dp))
+        }
+    }
+}
+
+/**
+ * Una fila del panel lateral: el ícono en su pastilla redondeada, el nombre y a la derecha su estado: una barra (brillo,
+ * volumen), un interruptor si está encendido o apagado, o un valor corto. Elegida: fondo suave con el borde del acento.
+ */
+@Composable
+private fun QuickRow(item: PanelItem, selected: Boolean, editing: Boolean, onClick: () -> Unit, onSet: (Float) -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    val edge = if (item.danger) Color(0xFFE5484D) else PANEL_ACCENT
+    Row(Modifier.fillMaxWidth().height(58.dp).clip(shape)
+        .background(if (selected) PANEL_FG.copy(alpha = 0.08f) else Color.Transparent)
+        .then(if (selected) Modifier.border(if (editing) 3.dp else 2.5.dp, edge, shape) else Modifier)
+        .clickable(enabled = item.enabled, onClick = onClick).padding(start = 8.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(if (item.active) PANEL_ACCENT else PANEL_FG.copy(alpha = 0.08f)),
+            contentAlignment = Alignment.Center) {
+            if (item.appIcon != null) androidx.compose.foundation.Image(item.appIcon, null, Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)))
+            else Icon(DuoIcons.duo(item.icon), null, Modifier.size(24.dp), tint = if (item.active) ON_TILE_ON else PANEL_FG)
+        }
+        Spacer(Modifier.width(14.dp))
+        if (item.level != null) {
+            // Brillo, volumen: la barra ocupa la fila (← → la mueven; con el dedo se arrastra).
+            QuickSlider(item.level, Modifier.weight(1f), onSet)
+        } else {
+            Text(item.label, color = PANEL_FG.copy(alpha = if (item.enabled) 1f else 0.5f), fontSize = 17.sp, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // El valor solo si es corto y es un estado (no las combinaciones tipo "Guía + LT": esas van en la línea de abajo).
+            val value = item.sub?.takeIf { it.length <= 16 && '+' !in it && !item.danger }
+            if (value != null) Text(value, color = PANEL_MUTED, fontSize = 15.sp, maxLines = 1)
+            else if (item.danger) Text(item.sub.orEmpty(), color = Color(0xFFE5484D), fontSize = 14.sp, maxLines = 1)
+            else if (item.active) Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(PANEL_ACCENT))
+        }
+    }
+}
+
+/** Barra horizontal gruesa con perilla (brillo, volumen). */
+@Composable
+private fun QuickSlider(level: Float, modifier: Modifier, onSet: (Float) -> Unit) {
+    var w by remember { mutableIntStateOf(1) }
+    Box(modifier.height(30.dp).onSizeChanged { w = it.width.coerceAtLeast(1) }
+        .pointerInput(Unit) { detectTapGestures { onSet(it.x / w) } }
+        .pointerInput(Unit) { detectHorizontalDragGestures { ch, _ -> onSet(ch.position.x / w) } },
+        contentAlignment = Alignment.CenterStart) {
+        Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(PANEL_FG.copy(alpha = 0.15f)))
+        Box(Modifier.fillMaxWidth(level.coerceIn(0f, 1f)).height(10.dp).clip(RoundedCornerShape(5.dp)).background(PANEL_ACCENT))
+        Box(Modifier.fillMaxWidth(level.coerceIn(0.04f, 1f)), contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.size(26.dp).clip(RoundedCornerShape(13.dp)).background(Color.White).border(4.dp, PANEL_ACCENT, RoundedCornerShape(13.dp)))
+        }
     }
 }
 
