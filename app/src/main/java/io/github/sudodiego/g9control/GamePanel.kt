@@ -739,7 +739,22 @@ class GamePanel(private val svc: AutoModeService) {
             return true
         }
         val closeKey = if (switcher) KeyEvent.KEYCODE_BUTTON_X else KeyEvent.KEYCODE_BUTTON_Y
-        if (closeArmed != null && e.keyCode != closeKey) { closeArmed = null; main.removeCallbacks(disarm); refresh() }
+        if (closeArmed != null && e.keyCode != closeKey) {
+            closeArmed = null; main.removeCallbacks(disarm); refresh()
+            // En el selector, B con la pregunta de cerrar a la vista es "no" (no sale del selector).
+            if (switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_B || e.keyCode == KeyEvent.KEYCODE_BACK)) return true
+        }
+        // En el selector, LB y RB pasan de una app abierta a otra (como en el cambiador de tareas de una consola).
+        if (switcher && !allApps && (e.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || e.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
+            val recent = ui.items.indices.filter { ui.items[it].section == PanelRow.RECENT }
+            if (recent.isNotEmpty()) {
+                val d = if (e.keyCode == KeyEvent.KEYCODE_BUTTON_R1) 1 else -1
+                val at = recent.indexOf(ui.sel)
+                val next = if (at < 0) recent.first() else recent[(at + d).coerceIn(0, recent.size - 1)]
+                if (next != ui.sel) { ui.sel = next; UiSounds.play(svc, UiSounds.Kind.MOVE, panel = true) }
+            }
+            return true
+        }
         // En el selector, X cierra la app elegida (como en las consolas); Y no hace nada.
         if (switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_X || e.keyCode == KeyEvent.KEYCODE_BUTTON_Y)) {
             if (e.keyCode == KeyEvent.KEYCODE_BUTTON_X && e.repeatCount == 0) item?.alt?.invoke()
