@@ -53,7 +53,7 @@ object Shelf {
  */
 @Composable
 fun Cartridge(thumb: ImageBitmap?, icon: ImageBitmap?, selected: Boolean, accent: Color, modifier: Modifier = Modifier,
-              height: Dp = 170.dp, closed: Boolean = false, oldest: Boolean = false, danger: Boolean = false) {
+              height: Dp = 170.dp, closed: Boolean = false, oldest: Boolean = false, danger: Boolean = false, favorite: Boolean = false) {
     // Sube y crece apenas, sin rebote (antes saltaba demasiado al pasar de una a otra).
     val lift by animateFloatAsState(if (selected) 1f else 0f, androidx.compose.animation.core.tween(160), label = "cartucho")
     val shape = RoundedCornerShape(22.dp)
@@ -82,6 +82,11 @@ fun Cartridge(thumb: ImageBitmap?, icon: ImageBitmap?, selected: Boolean, accent
         if (closed) Box(Modifier.align(Alignment.TopStart).padding(10.dp).size(30.dp).clip(RoundedCornerShape(15.dp))
             .background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
             Icon(DuoIcons.Moon, null, Modifier.size(18.dp), tint = Color.White)
+        }
+        // Favorita: una estrella abajo a la derecha.
+        if (favorite) Box(Modifier.align(Alignment.BottomEnd).padding(10.dp).size(30.dp).clip(RoundedCornerShape(15.dp))
+            .background(accent), contentAlignment = Alignment.Center) {
+            Text("★", fontSize = 16.sp, color = Color.White)
         }
         if (oldest && !closed) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(30.dp).clip(RoundedCornerShape(15.dp))
             .background(Shelf.WARN), contentAlignment = Alignment.Center) {

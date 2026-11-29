@@ -105,7 +105,8 @@ private fun ShelfRow(ui: PanelUi, recent: List<Int>, onPick: (Int) -> Unit) {
         recent.forEach { i ->
             val it = ui.items[i]
             Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPick(i) }) {
-                Cartridge(it.thumb, it.appIcon, i == ui.sel, PANEL_ACCENT, height = 150.dp, closed = it.pkg in ui.closed, oldest = i == oldest, danger = it.danger)
+                Cartridge(it.thumb, it.appIcon, i == ui.sel, PANEL_ACCENT, height = 150.dp, closed = it.pkg in ui.closed, oldest = i == oldest,
+                    danger = it.danger, favorite = it.active)
             }
         }
     }
@@ -234,11 +235,14 @@ private fun BottomBar(ui: PanelUi, onCards: Boolean) {
             }
             KeyChip("RB")
         }
+        // Según lo elegido: Y (favorita) solo sobre una app, no sobre "Añadir".
+        val cur = ui.items.getOrNull(ui.sel)
+        val fav = if (cur?.pkg != null) (if (cur.active) tr(" · Y quitar favorita", " · Y unfavorite") else tr(" · Y favorita", " · Y favorite")) else ""
         ButtonHints(when {
-            ui.allApps -> tr("A abrir · Y favorita · B volver", "A open · Y favorite · B back")
-            ui.items.getOrNull(ui.sel)?.danger == true -> tr("X cerrar · B no", "X close · B no")
-            onCards -> tr("A volver · X cerrar · B al juego", "A resume · X close · B to the game")
-            else -> tr("A abrir · Y favorita · B al juego", "A open · Y favorite · B to the game")
+            cur?.danger == true -> tr("X cerrar · B no", "X close · B no")
+            ui.allApps -> tr("A abrir", "A open") + fav + tr(" · B volver", " · B back")
+            onCards -> tr("A volver · X cerrar", "A resume · X close") + fav + tr(" · B al juego", " · B to the game")
+            else -> tr("A abrir", "A open") + fav + tr(" · B al juego", " · B to the game")
         }, Color.White, Modifier.align(Alignment.CenterEnd), fontSize = 17)
     }
 }
@@ -247,7 +251,18 @@ private fun BottomBar(ui: PanelUi, onCards: Boolean) {
 @Composable
 private fun AllAppsGrid(ui: PanelUi, onPick: (Int) -> Unit) {
     val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    LaunchedEffect(ui.sel) { runCatching { grid.animateScrollToItem((ui.sel - SWITCHER_COLS).coerceAtLeast(0)) } }
+    // Solo se desplaza si la elegida quedó fuera de la vista (antes se movía con cada paso y al subir daba saltos).
+    LaunchedEffect(ui.sel) {
+        val vis = grid.layoutInfo.visibleItemsInfo
+        val first = vis.firstOrNull { it.offset.y >= 0 }?.index ?: return@LaunchedEffect
+        val lastFull = vis.lastOrNull { it.offset.y + it.size.height <= grid.layoutInfo.viewportEndOffset }?.index ?: first
+        runCatching {
+            when {
+                ui.sel < first -> grid.animateScrollToItem(ui.sel - ui.sel % SWITCHER_COLS)
+                ui.sel > lastFull -> grid.animateScrollToItem((ui.sel - ui.sel % SWITCHER_COLS - (lastFull - first + 1 - SWITCHER_COLS)).coerceAtLeast(0))
+            }
+        }
+    }
     Column(Modifier.fillMaxWidth(0.86f).fillMaxHeight(0.86f), horizontalAlignment = Alignment.CenterHorizontally) {
         androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
             androidx.compose.foundation.lazy.grid.GridCells.Fixed(SWITCHER_COLS), state = grid,

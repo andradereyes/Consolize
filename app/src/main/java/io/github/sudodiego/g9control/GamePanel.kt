@@ -785,11 +785,17 @@ class GamePanel(private val svc: AutoModeService) {
             return true
         }
         // En el selector, X cierra la app elegida (como en las consolas); Y no hace nada.
-        // En el selector: X cierra una app abierta; Y fija o quita una app de abajo como favorita.
+        // En el selector: X cierra una app abierta; Y fija o quita como favorita cualquier app (abierta o de abajo).
         if (switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_X || e.keyCode == KeyEvent.KEYCODE_BUTTON_Y)) {
             val open = item?.section == PanelRow.RECENT
-            if (e.repeatCount == 0 && ((e.keyCode == KeyEvent.KEYCODE_BUTTON_X && open) || (e.keyCode == KeyEvent.KEYCODE_BUTTON_Y && !open)))
-                item?.alt?.invoke()
+            if (e.repeatCount == 0) when {
+                e.keyCode == KeyEvent.KEYCODE_BUTTON_X && open -> item?.alt?.invoke()
+                e.keyCode == KeyEvent.KEYCODE_BUTTON_Y && open -> item?.pkg?.let { p ->
+                    RecentApps.toggleFavorite(svc, p); val sel = ui.sel; ui.items = items(); ui.sel = sel.coerceAtMost(ui.items.size - 1)
+                    UiSounds.play(svc, UiSounds.Kind.SELECT, panel = true)
+                }
+                e.keyCode == KeyEvent.KEYCODE_BUTTON_Y && item?.pkg != null -> item.alt?.invoke()
+            }
             return true
         }
         // Sonidos de navegación del panel (si se pidieron también aquí).
@@ -1058,7 +1064,7 @@ class GamePanel(private val svc: AutoModeService) {
 
     /** Una app para abrir en el selector: A la abre; Y la fija como favorita (o la quita), marcada con [PanelItem.active]. */
     private fun appItem(pkg: String) = PanelItem(RecentApps.label(svc, pkg), Icons.Outlined.Layers, PanelRow.MENU,
-        appIcon = RecentApps.icon(svc, pkg), active = pkg in RecentApps.favorites(svc),
+        appIcon = RecentApps.icon(svc, pkg), active = pkg in RecentApps.favorites(svc), pkg = pkg,
         alt = {
             RecentApps.toggleFavorite(svc, pkg)
             val sel = ui.sel
@@ -1106,6 +1112,7 @@ class GamePanel(private val svc: AutoModeService) {
         (if (switcher) recents else recents.drop(recentStart).take(COLUMNS)).forEach { pkg ->
             val armed = closeArmed == pkg
             val item = PanelItem(RecentApps.label(svc, pkg), Icons.Outlined.Layers, PanelRow.RECENT,
+                active = switcher && pkg in RecentApps.favorites(svc),   // en el selector: favorita (estrella en su ficha)
                 sub = if (switcher) RecentApps.ago(svc, pkg) else if (armed) tr("¿Cerrar? Pulsa Y", "Close? Press Y") else tr("Volver", "Resume"),
                 danger = armed, appIcon = RecentApps.icon(svc, pkg), thumb = if (switcher) AppThumbs.get(svc, pkg) else null, pkg = pkg,
                 alt = { closeRecent(pkg) }) { hide(); RecentApps.open(svc, pkg) }
@@ -1123,9 +1130,7 @@ class GamePanel(private val svc: AutoModeService) {
             if (favs.size < SWITCHER_FAVS) add(PanelItem(tr("Añadir", "Add"), Icons.Outlined.Add, PanelRow.MENU) {
                 openAllApps()
             })
-            add(PanelItem(tr("Todas las apps", "All apps"), DuoIcons.Games, PanelRow.MENU) {
-                openAllApps()
-            })
+            // Sin un ícono "Todas las apps" aquí: está en la barra de abajo (LB/RB) y repetirlo sobraba.
             return@buildList
         }
         // Arriba, brillo y volumen como barras (se arrastran con el dedo o se ajustan con A y ← →).
