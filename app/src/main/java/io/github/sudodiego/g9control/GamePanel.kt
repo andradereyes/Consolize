@@ -771,14 +771,13 @@ class GamePanel(private val svc: AutoModeService) {
             }
             return true
         }
-        // En el selector, LB y RB pasan de una app abierta a otra (como en el cambiador de tareas de una consola).
-        if (switcher && !allApps && (e.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || e.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
-            val recent = ui.items.indices.filter { ui.items[it].section == PanelRow.RECENT }
-            if (recent.isNotEmpty()) {
-                val d = if (e.keyCode == KeyEvent.KEYCODE_BUTTON_R1) 1 else -1
-                val at = recent.indexOf(ui.sel)
-                val next = if (at < 0) recent.first() else recent[(at + d).coerceIn(0, recent.size - 1)]
-                if (next != ui.sel) { ui.sel = next; UiSounds.play(svc, UiSounds.Kind.MOVE, panel = true) }
+        // En el selector, LB y RB cambian de sección (Abiertas ↔ Todas las apps), como en la barra de Inicio. Entre las
+        // abiertas se pasa con la cruceta.
+        if (switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || e.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
+            if (e.repeatCount == 0) {
+                val toAll = e.keyCode == KeyEvent.KEYCODE_BUTTON_R1
+                if (toAll && !allApps) { allApps = true; ui.allApps = true; refreshAll(); ui.sel = 0; UiSounds.play(svc, UiSounds.Kind.TAB, panel = true) }
+                else if (!toAll && allApps) { leaveAllApps(); ui.sel = 0; UiSounds.play(svc, UiSounds.Kind.TAB, panel = true) }
             }
             return true
         }

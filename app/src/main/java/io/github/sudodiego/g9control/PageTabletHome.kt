@@ -386,11 +386,74 @@ fun HomeSummary(s: AppState, a: MainActivity) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
         ServiceWarning(s, a)
         ShizukuWarning(a)
-        HomeHero(a)
-        SuspendedApps(s, a)
-        MemoryBar(a)
-        Spacer(Modifier.height(24.dp))
+        HomeShelf(s, a)
     }
+    }
+}
+
+/**
+ * El estante de Inicio (docs/maquetas/v6.html): las apps en suspensión como cartuchos con su imagen y, a su lado, las
+ * ranuras vacías que son la memoria que queda. Debajo, solo el nombre de la elegida y, si queda poca memoria, una línea:
+ * cuál se cerraría primero. A vuelve a la app, X la cierra. La primera ranura vacía lleva un "+" y abre Juegos.
+ */
+@Composable
+private fun HomeShelf(s: AppState, a: MainActivity) {
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { delay(5000); tick++ } }
+    var closedNow by remember { mutableStateOf(setOf<String>()) }
+    val recents = remember(tick, closedNow) { RecentApps.list(a).filter { it != a.packageName && it !in closedNow }.take(5) }
+    // Con Shizuku: cuáles ya no están corriendo (Android las cerró). Sin él no se puede saber.
+    var dead by remember { mutableStateOf(setOf<String>()) }
+    LaunchedEffect(tick, recents) {
+        dead = if (Shell.state != Shell.State.READY) emptySet() else recents.filter { Shell.run(Shell.pidof(it)).isNullOrBlank() }.toSet()
+    }
+    val p = remember(tick) { Memory.pressure() }
+    val slots = Shelf.freeSlots(p, (5 - recents.size).coerceAtLeast(1))
+    val oldest = recents.lastOrNull { it !in dead }.takeIf { p.level != Memory.Level.OK && recents.size > 1 }
+    var focusedName by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val accent = MaterialTheme.colorScheme.primary
+    Column(Modifier.fillMaxWidth().padding(top = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 24.dp, vertical = 22.dp),
+            horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.Bottom) {
+            recents.forEach { pkg ->
+                val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val focused by src.collectIsFocusedAsState()
+                val name = RecentApps.label(a, pkg)
+                LaunchedEffect(focused) { if (focused) focusedName = name }
+                val thumb = remember(pkg, tick) { AppThumbs.get(a, pkg) }
+                val icon = remember(pkg) { RecentApps.icon(a, pkg) }
+                Box(Modifier.clickable(interactionSource = src, indication = null) { RecentApps.open(a, pkg) }
+                    .onPreviewKeyEvent { k ->
+                        if (k.key != androidx.compose.ui.input.key.Key.ButtonX) return@onPreviewKeyEvent false
+                        if (k.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) scope.launch {
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching { a.getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(pkg) }
+                            }
+                            RecentApps.forget(a, pkg); closedNow = closedNow + pkg; UiSounds.play(a, UiSounds.Kind.BACK)
+                        }
+                        true
+                    }) {
+                    Cartridge(thumb, icon, focused, accent, closed = pkg in dead, oldest = pkg == oldest)
+                }
+            }
+            repeat(slots) { k ->
+                val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val focused by src.collectIsFocusedAsState()
+                LaunchedEffect(focused) { if (focused) focusedName = tr("Abrir un juego", "Open a game") }
+                ShelfSlot(warn = p.level != Memory.Level.OK && k == slots - 1, selected = focused, plus = k == 0,
+                    modifier = Modifier.clickable(interactionSource = src, indication = null, enabled = k == 0) { s.goDest(Dest.GAMES) })
+            }
+        }
+        Text(focusedName ?: recents.firstOrNull()?.let { RecentApps.label(a, it) } ?: "", fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
+            color = backdropOn(), maxLines = 1)
+        // Solo con poca memoria: qué se cerraría primero. Con memoria de sobra no se escribe nada.
+        if (oldest != null) {
+            Spacer(Modifier.height(10.dp))
+            Text(tr("Si abres otra, se cierra ${RecentApps.label(a, oldest)}", "Open another and ${RecentApps.label(a, oldest)} closes"),
+                Modifier.clip(RoundedCornerShape(14.dp)).background(Shelf.WARN).padding(horizontal = 14.dp, vertical = 6.dp),
+                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = androidx.compose.ui.graphics.Color(0xFF2B1503))
+        }
     }
 }
 

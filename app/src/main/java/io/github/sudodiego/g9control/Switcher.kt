@@ -57,29 +57,15 @@ internal fun SwitcherStrip(ui: PanelUi, onPick: (Int) -> Unit, onOutside: () -> 
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }
         .background(Brush.verticalGradient(listOf(Color(0xE60B0F18), Color(0xD9141A26), Color(0xEB0B0F18))))
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onOutside() }) {
-        if (ui.allApps) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { AllAppsGrid(ui, onPick) }; return@Box }
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             TopStrip(ui, recent, lastRecent, onCards, onPick)
-            // Las abiertas: la del centro grande y las vecinas a los lados.
-            Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer { translationY = (1f - appear.value) * 30f }, contentAlignment = Alignment.Center) {
-                if (recent.isEmpty()) Text(tr("No hay otras apps abiertas", "No other apps open"), fontSize = 20.sp, color = Color.White.copy(alpha = 0.6f))
-                else Carousel(ui, recent, lastRecent, onCards, onPick)
+            if (ui.allApps) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { AllAppsGrid(ui, onPick) }
+            else Column(Modifier.weight(1f).fillMaxWidth().graphicsLayer { translationY = (1f - appear.value) * 30f },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                ShelfRow(ui, recent, onPick)
+                // Debajo de las abiertas, las favoritas (más chicas), para abrir otra.
+                if (apps.isNotEmpty()) { Spacer(Modifier.height(26.dp)); AppsRow(ui, apps, onPick) }
             }
-            // Dónde se está entre las abiertas: un punto por app, el de la elegida alargado.
-            if (recent.size > 1) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    recent.forEach { i ->
-                        val on = i == lastRecent
-                        val w by animateDpAsState(if (on) 28.dp else 8.dp, label = "punto")
-                        Box(Modifier.width(w).height(8.dp).clip(RoundedCornerShape(4.dp))
-                            .background(if (on) PANEL_ACCENT else Color.White.copy(alpha = 0.3f)))
-                    }
-                }
-                Spacer(Modifier.height(18.dp))
-            }
-            // Los botones van abajo, en la barra (encima de la fila se pisaban con la app agrandada).
-            if (apps.isNotEmpty()) { Spacer(Modifier.height(16.dp)); AppsRow(ui, apps, onPick) }
-            Spacer(Modifier.height(22.dp))
             BottomBar(ui, onCards)
         }
     }
@@ -99,6 +85,38 @@ private fun TopStrip(ui: PanelUi, @Suppress("UNUSED_PARAMETER") recent: List<Int
             }
             Text(ui.clock, fontSize = 26.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         }
+    }
+}
+
+/**
+ * El mismo estante de Inicio: las abiertas como cartuchos y las ranuras libres (la memoria). Debajo el nombre de la
+ * elegida (o la pregunta de cerrar) y, con poca memoria, cuál se cerraría primero.
+ */
+@Composable
+private fun ShelfRow(ui: PanelUi, recent: List<Int>, onPick: (Int) -> Unit) {
+    val p = remember(ui.items) { Memory.pressure() }
+    val slots = Shelf.freeSlots(p, (5 - recent.size).coerceAtLeast(1))
+    val oldest = recent.lastOrNull { ui.items[it].pkg !in ui.closed }.takeIf { p.level != Memory.Level.OK && recent.size > 1 }
+    val sel = ui.items.getOrNull(ui.sel)?.takeIf { ui.sel in recent }
+    Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(vertical = 18.dp)) {
+        recent.forEach { i ->
+            val it = ui.items[i]
+            Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPick(i) }) {
+                Cartridge(it.thumb, it.appIcon, i == ui.sel, PANEL_ACCENT, closed = it.pkg in ui.closed, oldest = i == oldest, danger = it.danger)
+            }
+        }
+        repeat(slots) { k -> ShelfSlot(warn = p.level != Memory.Level.OK && k == slots - 1) }
+    }
+    when {
+        recent.isEmpty() -> Text(tr("No hay otras apps abiertas", "No other apps open"), fontSize = 22.sp, color = Color.White.copy(alpha = 0.6f))
+        sel?.danger == true -> Text(tr("¿Cerrar ${sel.label}?", "Close ${sel.label}?"), fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = SW_RED)
+        else -> Text((sel ?: ui.items[recent.first()]).label, fontSize = 28.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+    }
+    if (oldest != null) {
+        Spacer(Modifier.height(10.dp))
+        Text(tr("Si abres otra, se cierra ${ui.items[oldest].label}", "Open another and ${ui.items[oldest].label} closes"),
+            Modifier.clip(RoundedCornerShape(14.dp)).background(Shelf.WARN).padding(horizontal = 14.dp, vertical = 6.dp),
+            fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF2B1503))
     }
 }
 
@@ -200,24 +218,26 @@ private fun AppsRow(ui: PanelUi, apps: List<Int>, onPick: (Int) -> Unit) {
 /** Abajo, una barra: la memoria a la izquierda (barra verde, naranja o roja; texto solo si está justa) y B al centro. */
 @Composable
 private fun BottomBar(ui: PanelUi, onCards: Boolean) {
-    val col = when (ui.memLevel) { Memory.Level.OK -> SW_OK; Memory.Level.LOW -> SW_WARN; Memory.Level.CRITICAL -> SW_BAD }
-    // La memoria (con su aviso, que puede ser largo) ocupa lo que haya a la izquierda; B va a la derecha. Antes B iba al
-    // centro y el aviso le pasaba por encima.
-    Row(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.06f)).padding(horizontal = 28.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text("RAM", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White.copy(alpha = 0.7f))
-            Spacer(Modifier.width(10.dp))
-            Box(Modifier.width(140.dp).height(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.15f))) {
-                Box(Modifier.fillMaxWidth(ui.memUsed.coerceIn(0.02f, 1f)).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(col))
+    // Como la barra de Inicio: al centro las secciones con LB y RB a los lados (Abiertas, Todas las apps); a la derecha,
+    // lo que hacen los botones donde está el foco. La memoria la dicen las ranuras del estante (sin barra con frase).
+    Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp)) {
+        Row(Modifier.align(Alignment.Center).clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.14f)).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            KeyChip("LB")
+            listOf(false to tr("Abiertas", "Open"), true to tr("Todas las apps", "All apps")).forEach { (all, label) ->
+                val on = ui.allApps == all
+                Text(label, Modifier.clip(RoundedCornerShape(22.dp)).background(if (on) Color.White else Color.Transparent)
+                    .padding(horizontal = 22.dp, vertical = 12.dp), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
+                    color = if (on) Color(0xFF14203A) else Color.White.copy(alpha = 0.75f))
             }
-            ui.memNote?.let { Spacer(Modifier.width(12.dp)); Text(it, fontSize = 14.sp, color = col, fontWeight = FontWeight.SemiBold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            KeyChip("RB")
         }
-        Spacer(Modifier.width(24.dp))
-        // Lo que hacen los botones donde está el foco: en las abiertas, B al juego (A y X van en la tarjeta); abajo, A, Y y B.
-        ButtonHints(if (onCards) tr("B volver al juego", "B back to the game")
-            else tr("A abrir · Y favorita · B al juego", "A open · Y favorite · B to the game"), Color.White, fontSize = 17)
+        ButtonHints(when {
+            ui.allApps -> tr("A abrir · Y favorita · B volver", "A open · Y favorite · B back")
+            ui.items.getOrNull(ui.sel)?.danger == true -> tr("X cerrar · B no", "X close · B no")
+            onCards -> tr("A volver · X cerrar · B al juego", "A resume · X close · B to the game")
+            else -> tr("A abrir · Y favorita · B al juego", "A open · Y favorite · B to the game")
+        }, Color.White, Modifier.align(Alignment.CenterEnd), fontSize = 17)
     }
 }
 
@@ -233,8 +253,6 @@ private fun AllAppsGrid(ui: PanelUi, onPick: (Int) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(ui.items.size) { i -> Box(contentAlignment = Alignment.Center) { SwitcherApp(ui.items[i], i == ui.sel) { onPick(i) } } }
         }
-        Spacer(Modifier.height(12.dp))
-        ButtonHints(tr("A abrir · Y favorita · B volver", "A open · Y favorite · B back"), Color.White)
     }
 }
 
