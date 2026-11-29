@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Consolize · v3 (maqueta)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1b1a1f;color:#ddd;font:14px/1.4 system-ui,sans-serif}
+.top{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:10px 12px;align-items:center}
+.top span{color:#9a97a3;font-size:13px;margin:0 2px 0 12px}
+.top button,.top label.btn{background:#2a2930;color:#fff;border:0;border-radius:999px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}
+.top button.on{background:#fff;color:#111}
+.top input[type=file]{display:none}
+.top input[type=range]{width:110px}
+.wrap{width:100%;display:flex;justify-content:center;overflow:hidden}
+.tab{width:1200px;height:750px;flex:none;transform-origin:top center;border-radius:28px;overflow:hidden;position:relative;box-shadow:0 0 0 10px #000;
+  font-family:'Fredoka',system-ui,sans-serif;color:#fff;background:#222;--veil:.35;--blur:0px}
+.screen{position:absolute;inset:0;display:none}.screen.on{display:block}
+.note{width:min(1100px,94vw);margin:18px auto 40px;color:#b9b6c0;line-height:1.7;font-size:15px}
+.note b{color:#fff}
+
+/* Fondo: la imagen (GIF, óleo o del juego) con su velo y desenfoque */
+.bg{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(var(--blur))}
+.bgveil{position:absolute;inset:0;background:#000;opacity:var(--veil)}
+canvas.bgc{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;filter:blur(var(--blur))}
+
+/* Bordes de las tarjetas, a elección */
+.e-none .cardish{box-shadow:0 16px 30px #0005}
+.e-fino .cardish{box-shadow:0 0 0 2px #ffffffcc,0 16px 30px #0005}
+.e-grueso .cardish{box-shadow:0 0 0 4px #fff,0 7px 0 4px #00000055}
+.e-vidrio .cardish{box-shadow:inset 0 0 0 1.5px #ffffff88,0 16px 30px #0004}
+
+/* Arriba: pila, carga del control (puntitos) y hora */
+.status{position:absolute;top:24px;right:32px;display:flex;align-items:center;gap:14px;font-size:26px;font-weight:500;z-index:5;text-shadow:0 1px 8px #0005}
+.batt{width:38px;height:20px;border:3px solid #fff;border-radius:6px;position:relative;padding:2px}
+.batt::after{content:"";position:absolute;right:-7px;top:4px;width:4px;height:7px;background:#fff;border-radius:0 2px 2px 0}
+.batt i{display:block;height:100%;width:72%;background:#fff;border-radius:2px}
+.padlv{display:flex;gap:3px;align-items:flex-end;height:20px}
+.padlv i{width:5px;border-radius:2px;background:#fff}
+.padlv i.off{background:#ffffff44}
+.key{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#fff;color:#2b2733;font-size:16px;font-weight:600}
+.key.w{width:auto;padding:0 10px;border-radius:12px;font-size:14px}
+.name{position:absolute;left:0;right:0;text-align:center;font-size:32px;font-weight:600;text-shadow:0 2px 12px #0007;z-index:4}
+.keys{position:absolute;bottom:26px;left:0;right:0;display:flex;justify-content:center;gap:30px;align-items:center;font-size:19px;z-index:5;text-shadow:0 1px 8px #0006}
+.keys span{display:flex;gap:9px;align-items:center}
+
+/* El estante (Inicio y selector) */
+.shelf{position:absolute;left:0;right:0;display:flex;gap:24px;justify-content:center;align-items:flex-end;z-index:3}
+.cart{width:190px;height:240px;border-radius:24px;position:relative;overflow:hidden;cursor:pointer;transition:transform .35s cubic-bezier(.3,1.5,.5,1)}
+.cart .art{position:absolute;inset:0}
+.cart .ic{position:absolute;left:14px;bottom:14px;width:50px;height:50px;border-radius:15px;background:#ffffff40;backdrop-filter:blur(4px)}
+.cart.sel{transform:translateY(-16px) scale(1.07)}
+.cart.sel::after{content:"";position:absolute;inset:-4px;border-radius:28px;box-shadow:0 0 0 5px #fff;pointer-events:none}
+.cart .shine{position:absolute;inset:0;background:linear-gradient(115deg,#0000 35%,#fff7 50%,#0000 65%);transform:translateX(-120%)}
+.tab.enter .cart.sel .shine{animation:shine 1s .25s ease-out}
+@keyframes shine{to{transform:translateX(120%)}}
+.slot{width:190px;height:240px;border-radius:24px;border:3px dashed #ffffff66;background:#ffffff12}
+.slot.last{border-color:#ffc27acc}
+.plank{position:absolute;left:150px;right:150px;height:16px;border-radius:8px;background:#ffffff30;box-shadow:0 10px 24px #0003;z-index:2}
+.a1{background:linear-gradient(160deg,#7ec8f0,#2f6fb3)} .a2{background:linear-gradient(160deg,#a7dd6a,#2f8f5e)} .a3{background:linear-gradient(160deg,#ffb35c,#e0513f)} .a4{background:linear-gradient(160deg,#c49bff,#6a46c9)}
+.dock{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);display:flex;gap:14px;z-index:5;padding:9px;border-radius:30px;background:#ffffff26;backdrop-filter:blur(14px);align-items:center}
+.dock .d{width:60px;height:60px;border-radius:21px;display:flex;align-items:center;justify-content:center}
+.dock .d.on{background:#fff}
+.dock svg{width:28px;height:28px}
+.tabs{position:absolute;top:96px;left:0;right:0;display:flex;justify-content:center;gap:14px;align-items:center;z-index:5;font-size:20px;font-weight:600}
+.tabs .t{padding:8px 18px;border-radius:16px;opacity:.6}
+.tabs .t.on{background:#ffffff2e;opacity:1}
+
+/* Panel */
+.game{position:absolute;inset:0;background:linear-gradient(135deg,#7ec8f0,#2f6fb3 70%)}
+.pn{position:absolute;top:0;right:0;bottom:0;width:450px;border-radius:30px 0 0 30px;overflow:hidden;background:#F3EEE6;color:#2b2733}
+.pn .head{height:180px;position:relative;overflow:hidden}
+.pn .head .status{top:18px;right:24px;font-size:22px}
+.pn .body{padding:22px 26px}
+.dial{display:flex;gap:16px}
+.dial .k{flex:1;height:120px;border-radius:26px;background:#fff;position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px}
+.dial .k .fill{position:absolute;left:0;right:0;bottom:0;background:#2b2733}
+.dial .k svg{position:relative;width:36px;height:36px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:20px}
+.tile{border-radius:22px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px 4px 10px;position:relative}
+.tile b{font-size:13px;font-weight:500}
+.tile.on{background:#2b2733;color:#fff}
+.tile.sel{box-shadow:0 0 0 4px #F3EEE6,0 0 0 8px #f25c78}
+.tile .g{height:34px;display:flex;align-items:center;justify-content:center}
+.wifi i{display:inline-block;width:6px;margin:0 1.5px;border-radius:2px;background:currentColor;vertical-align:bottom}
+.rec{width:26px;height:26px;border-radius:50%;border:3px solid currentColor;display:flex;align-items:center;justify-content:center}
+.rec i{width:12px;height:12px;border-radius:50%;background:#e5484d;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.gauge{width:40px;height:22px;border:3px solid currentColor;border-bottom:0;border-radius:22px 22px 0 0;position:relative}
+.gauge i{position:absolute;left:50%;bottom:-2px;width:3px;height:17px;background:#f25c78;transform-origin:bottom;transform:rotate(35deg)}
+.hz{font-size:20px;font-weight:600;letter-spacing:-.5px}
+.pn .foc{font-size:26px;font-weight:600;margin-top:20px}
+.pn .act{display:flex;gap:10px;margin-top:6px;align-items:center;font-size:17px;color:#2b2733aa}
+.pn .act .key{background:#2b2733;color:#fff;width:28px;height:28px;font-size:13px}
+
+/* Ajustes · Panel de juego, con la lista achicada a íconos */
+.set{position:absolute;inset:0;background:#EFEAE2;color:#2b2733}
+.rail{position:absolute;left:24px;top:24px;bottom:110px;width:76px;border-radius:26px;background:#fff;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rail div{width:52px;height:52px;border-radius:18px;display:flex;align-items:center;justify-content:center}
+.rail div.on{background:#2b2733}
+.rail svg{width:26px;height:26px}
+.pane{position:absolute;left:124px;right:28px;top:24px;bottom:110px;display:grid;grid-template-columns:1.25fr 1fr;gap:24px}
+.box{background:#fff;border-radius:26px;padding:22px}
+.box h3{margin:0 0 14px;font-size:22px;font-weight:600}
+.mini{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.mini div{aspect-ratio:1;border-radius:18px;background:#EFEAE2;display:flex;align-items:center;justify-content:center;position:relative}
+.mini div.hid{opacity:.35}
+.mini div .eye{position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;background:#2b2733}
+.mini div.hid .eye{background:#bbb}
+.grp{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.chip{padding:8px 14px;border-radius:14px;background:#EFEAE2;font-weight:500}
+.chip.on{background:#2b2733;color:#fff}
+.lookrow{display:flex;gap:12px}
+.look{flex:1;height:120px;border-radius:20px;position:relative;overflow:hidden}
+.look.on{box-shadow:0 0 0 4px #fff,0 0 0 8px #2b2733}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"></svg>
+<div class="top">
+  <span>Pantalla:</span>
+  <button data-sc="inicio" class="on">Inicio</button>
+  <button data-sc="selector">Selector</button>
+  <button data-sc="panel">Panel</button>
+  <button data-sc="ajustes">Ajustes · Panel</button>
+  <span>Fondo:</span>
+  <button data-bg="gif" class="on">Tu GIF</button>
+  <button data-bg="oleo">Óleo</button>
+  <label class="btn">Elegir imagen…<input type="file" id="pick" accept="image/*"></label>
+  <span>Velo</span><input type="range" id="veil" min="0" max="80" value="35">
+  <span>Desenfoque</span><input type="range" id="blur" min="0" max="20" value="0">
+  <span>Bordes:</span>
+  <button data-e="none">Sin</button><button data-e="fino" class="on">Fino</button><button data-e="grueso">Grueso</button><button data-e="vidrio">Vidrio</button>
+</div>
+
+<div class="wrap" id="wrap"><div class="tab e-fino enter" id="tab">
+
+<!-- INICIO -->
+<div class="screen on" id="inicio">
+  <div class="bgslot"></div>
+  <div class="status"><div class="padlv" title="control"><i style="height:8px"></i><i style="height:12px"></i><i style="height:16px"></i><i class="off" style="height:20px"></i></div><div class="batt"><i></i></div>21:30</div>
+  <div class="shelf" style="top:150px">
+    <div class="cart cardish sel"><div class="art a1"></div><div class="ic"></div><div class="shine"></div></div>
+    <div class="cart cardish"><div class="art a2"></div><div class="ic"></div><div class="shine"></div></div>
+    <div class="cart cardish"><div class="art a3"></div><div class="ic"></div><div class="shine"></div></div>
+    <div class="slot"></div><div class="slot last"></div>
+  </div>
+  <div class="plank" style="top:418px"></div>
+  <div class="name" style="top:462px">Wind Waker HD</div>
+  <div class="dock">
+    <div class="d on"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M4 11l8-7 8 7v9H4z"/></svg></div>
+    <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></div>
+    <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M7 7h10c3 0 4.5 2.5 4.8 6 .3 3-1 5-3 5-1.6 0-2.4-1.6-3.6-2.8H8.8C7.6 16.4 6.8 18 5.2 18c-2 0-3.3-2-3-5C2.5 9.5 4 7 7 7z"/></svg></div>
+    <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></div>
+  </div>
+</div>
+
+<!-- SELECTOR: el mismo estante, sobre el juego -->
+<div class="screen" id="selector">
+  <div class="bgslot"></div>
+  <div class="status"><div class="batt"><i></i></div>21:30</div>
+  <div class="tabs"><span class="key w">LB</span><span class="t on">Abiertas</span><span class="t">Todas las apps</span><span class="key w">RB</span></div>
+  <div class="shelf" style="top:190px">
+    <div class="cart cardish"><div class="art a4"></div><div class="ic"></div></div>
+    <div class="cart cardish sel"><div class="art a1"></div><div class="ic"></div><div class="shine"></div></div>
+    <div class="cart cardish"><div class="art a2"></div><div class="ic"></div></div>
+    <div class="slot"></div><div class="slot last"></div>
+  </div>
+  <div class="plank" style="top:458px"></div>
+  <div class="name" style="top:500px">Wind Waker HD</div>
+  <div class="keys"><span><b class="key">A</b>volver</span><span><b class="key">X</b>cerrar</span><span><b class="key">B</b>al juego</span></div>
+</div>
+
+<!-- PANEL -->
+<div class="screen" id="panel">
+  <div class="game"></div>
+  <div class="pn">
+    <div class="head"><div class="bgslot"></div><div class="status"><div class="batt"><i></i></div>21:30</div></div>
+    <div class="body">
+      <div class="dial">
+        <div class="k"><div class="fill" style="height:60%"></div><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></div>
+        <div class="k"><div class="fill" style="height:40%"></div><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 010 6"/></svg></div>
+      </div>
+      <div class="grid">
+        <div class="tile sel"><div class="g"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></div><b>Captura</b></div>
+        <div class="tile on"><div class="g"><div class="rec"><i></i></div></div><b>Grabando</b></div>
+        <div class="tile"><div class="g"><div class="gauge"><i></i></div></div><b>Rendimiento</b></div>
+        <div class="tile"><div class="g hz">165</div><b>Hz</b></div>
+        <div class="tile on"><div class="g wifi"><i style="height:8px"></i><i style="height:14px"></i><i style="height:20px"></i><i style="height:26px;opacity:.35"></i></div><b>WiFi</b></div>
+        <div class="tile"><div class="g"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div><b>Bluetooth</b></div>
+        <div class="tile"><div class="g"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M15 21l4-4"/></svg></div><b>Rotar</b></div>
+        <div class="tile"><div class="g"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3a9 9 0 109 9 7 7 0 01-9-9z"/></svg></div><b>Noche</b></div>
+      </div>
+      <div class="foc">Captura</div>
+      <div class="act"><b class="key">A</b> sacar ahora</div>
+    </div>
+  </div>
+</div>
+
+<!-- AJUSTES · PANEL DE JUEGO -->
+<div class="screen" id="ajustes">
+  <div class="set">
+    <div class="rail">
+      <div class="on"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/></svg></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4"/></svg></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><rect x="6" y="3" width="12" height="18" rx="3"/></svg></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/></svg></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.6 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></svg></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18"/></svg></div>
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></div>
+    </div>
+    <div class="pane">
+      <div class="box">
+        <h3>Mosaicos</h3>
+        <div class="grp"><span class="chip on">Juego</span><span class="chip on">Pantalla</span><span class="chip">Android</span><span class="chip on">Recientes</span></div>
+        <div class="mini">
+          <div><span class="eye"></span>📷</div><div><span class="eye"></span>⏺</div><div class="hid"><span class="eye"></span>⏱</div><div><span class="eye"></span>Hz</div>
+          <div><span class="eye"></span>📶</div><div class="hid"><span class="eye"></span>ᛒ</div><div><span class="eye"></span>⟳</div><div class="hid"><span class="eye"></span>☾</div>
+        </div>
+        <p style="color:#2b2733aa;margin:16px 0 0;font-size:16px"><span class="key" style="background:#2b2733;color:#fff;width:26px;height:26px;font-size:12px">A</span> mover &nbsp; <span class="key" style="background:#2b2733;color:#fff;width:26px;height:26px;font-size:12px">Y</span> ocultar</p>
+      </div>
+      <div class="box">
+        <h3>Cómo se ve</h3>
+        <div class="lookrow">
+          <div class="look on" style="background:linear-gradient(#2c3e72,#c4688a 70%,#f1b36b)"></div>
+          <div class="look" style="background:#F3EEE6"></div>
+          <div class="look" style="background:linear-gradient(135deg,#7ec8f0,#2f6fb3)"></div>
+        </div>
+        <div class="grp" style="margin-top:18px"><span class="chip on">Lateral</span><span class="chip">Al centro</span></div>
+        <div class="grp"><span class="chip">Sin borde</span><span class="chip on">Fino</span><span class="chip">Grueso</span><span class="chip">Vidrio</span></div>
+      </div>
+    </div>
+    <div class="dock" style="background:#fff">
+      <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M4 11l8-7 8 7v9H4z"/></svg></div>
+      <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></div>
+      <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M7 7h10c3 0 4.5 2.5 4.8 6 .3 3-1 5-3 5-1.6 0-2.4-1.6-3.6-2.8H8.8C7.6 16.4 6.8 18 5.2 18c-2 0-3.3-2-3-5C2.5 9.5 4 7 7 7z"/></svg></div>
+      <div class="d on" style="background:#2b2733"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></div>
+    </div>
+  </div>
+</div>
+
+</div></div>
+
+<div class="note" id="note"></div>
+
+<script>
+const tab=document.getElementById('tab');
+let mode='gif', src=null, oilUrl=null;
+const notes={
+ inicio:'<b>Inicio.</b> Sin el ícono del control: su carga son cuatro barritas junto a la pila (solo se notan si bajan). El brillo pasa una vez al entrar, nada se repite en bucle. Prueba el velo, el desenfoque y los bordes arriba.',
+ selector:'<b>Selector de apps = el mismo estante de Inicio</b>, encima del juego. Las ranuras vacías son la memoria, igual que en Inicio (nada de barra con frase). LB/RB hacen lo mismo que en toda la app: cambian de sección (Abiertas ↔ Todas las apps). La cruceta recorre los cartuchos.',
+ panel:'<b>Panel.</b> Cada mosaico muestra su estado como dibujo y una palabra: punto rojo que late al grabar, aguja de rendimiento, los Hz en grande, barras de WiFi. Sin subtítulos tipo "Guía + LT". El nombre del elegido y lo que hace A, abajo.',
+ ajustes:'<b>Ajustes · Panel de juego.</b> Al entrar, la lista de la izquierda se achica a íconos y el contenido usa todo el ancho (antes quedaba apretado). "Qué se muestra" vive dentro de Mosaicos: los grupos arriba como chips y cada mosaico con su ojo (Y lo oculta). "Cómo se ve" junta fondo, forma y bordes con muestras.'
+};
+const oilNote=' <br><b>Óleo:</b> un filtro de pintura de verdad (Kuwahara) sobre tu imagen: agrupa los colores en pinceladas planas, como un cuadro. En la app correría sobre tu fondo, tu GIF o la imagen del juego.';
+function demoScene(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');
+ const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#2c3e72');g.addColorStop(.62,'#c4688a');g.addColorStop(1,'#f1b36b');x.fillStyle=g;x.fillRect(0,0,w,h);
+ x.fillStyle='#ffe3a3';x.beginPath();x.arc(w*.68,h*.62,h*.11,0,7);x.fill();
+ x.fillStyle='#fff7';for(let i=0;i<9;i++){x.beginPath();x.ellipse(Math.random()*w,h*(.1+.45*Math.random()),40+Math.random()*90,10+Math.random()*12,0,0,7);x.fill()}
+ x.fillStyle='#3b2f5a';x.beginPath();x.moveTo(0,h);for(let i=0;i<=12;i++)x.lineTo(i*w/12,h*.78-Math.sin(i*1.3)*h*.06-Math.random()*h*.04);x.lineTo(w,h);x.fill();
+ x.fillStyle='#231c3a';x.beginPath();x.moveTo(0,h);for(let i=0;i<=8;i++)x.lineTo(i*w/8,h*.9-Math.cos(i*1.7)*h*.05);x.lineTo(w,h);x.fill();return c}
+function kuwahara(cv,r){const w=cv.width,h=cv.height,x=cv.getContext('2d'),d=x.getImageData(0,0,w,h).data,o=x.createImageData(w,h),od=o.data;
+ for(let y=0;y<h;y++)for(let X=0;X<w;X++){let best=1e9,br=0,bg=0,bb=0;
+  for(const[dx,dy]of[[-1,-1],[1,-1],[-1,1],[1,1]]){let sr=0,sg=0,sb=0,s2=0,n=0;
+   for(let j=0;j<=r;j++)for(let i=0;i<=r;i++){const px=Math.min(w-1,Math.max(0,X+i*dx)),py=Math.min(h-1,Math.max(0,y+j*dy)),k=(py*w+px)*4,R=d[k],G=d[k+1],B=d[k+2];sr+=R;sg+=G;sb+=B;s2+=R*R+G*G+B*B;n++}
+   const mr=sr/n,mg=sg/n,mb=sb/n,v=s2/n-(mr*mr+mg*mg+mb*mb);if(v<best){best=v;br=mr;bg=mg;bb=mb}}
+  const k=(y*w+X)*4;od[k]=br;od[k+1]=bg;od[k+2]=bb;od[k+3]=255}
+ x.putImageData(o,0,0);return cv}
+function sourceCanvas(cb){const W=420,H=262;if(!src){cb(demoScene(W,H));return}
+ const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');const s=Math.max(W/im.width,H/im.height);x.drawImage(im,(W-im.width*s)/2,(H-im.height*s)/2,im.width*s,im.height*s);cb(c)};im.src=src}
+function paint(){
+ const done=(url)=>document.querySelectorAll('.bgslot').forEach(s=>s.innerHTML=`<div class="bg" style="background-image:url(${url})"></div><div class="bgveil"></div>`);
+ if(mode==='gif'){ if(src) done(src); else sourceCanvas(c=>done(c.toDataURL())) }
+ else { if(oilUrl) done(oilUrl); else sourceCanvas(c=>{oilUrl=kuwahara(c,4).toDataURL();done(oilUrl)}) }
+ document.querySelectorAll('[data-bg]').forEach(b=>b.classList.toggle('on',b.dataset.bg===mode));
+ note();
+}
+let screen='inicio';
+function note(){document.getElementById('note').innerHTML=notes[screen]+(mode==='oleo'?oilNote:'')}
+function setScreen(s){screen=s;document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===s));document.querySelectorAll('[data-sc]').forEach(b=>b.classList.toggle('on',b.dataset.sc===s));
+ tab.classList.remove('enter');void tab.offsetWidth;tab.classList.add('enter');note()}
+document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>setScreen(b.dataset.sc));
+document.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{mode=b.dataset.bg;paint()});
+document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{tab.classList.remove('e-none','e-fino','e-grueso','e-vidrio');tab.classList.add('e-'+b.dataset.e);document.querySelectorAll('[data-e]').forEach(x=>x.classList.toggle('on',x===b))});
+document.getElementById('veil').oninput=e=>tab.style.setProperty('--veil',e.target.value/100);
+document.getElementById('blur').oninput=e=>tab.style.setProperty('--blur',e.target.value+'px');
+document.getElementById('pick').onchange=e=>{const f=e.target.files[0];if(!f)return;src=URL.createObjectURL(f);oilUrl=null;paint()};
+document.querySelectorAll('#inicio .cart,#selector .cart').forEach(c=>c.onclick=()=>{c.parentNode.querySelectorAll('.cart').forEach(x=>x.classList.remove('sel'));c.classList.add('sel')});
+paint();
+function fit(){const k=Math.min(1,(window.innerWidth*0.96)/1220);tab.style.transform='scale('+k+')';document.getElementById('wrap').style.height=(760*k+10)+'px'}
+window.addEventListener('resize',fit);fit();
+</script>
+</body>
+</html>
