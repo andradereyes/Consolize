@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Crop
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.AirplanemodeActive
@@ -129,6 +130,8 @@ import java.util.Locale
 
 /** Selector de apps: cuántas apps van en la fila corta de "Abrir otra app" y las columnas de "Todas las apps". */
 internal const val SWITCHER_APPS = 9
+/** Cuántas favoritas como mucho en la fila de abajo del selector. */
+internal const val SWITCHER_FAVS = 5
 internal const val SWITCHER_COLS = 8
 
 /**
@@ -866,14 +869,13 @@ class GamePanel(private val svc: AutoModeService) {
     private fun moveGridInner(dx: Int, dy: Int) {
         // El selector son dos filas: las recientes y todas las apps. ← → dentro de la fila; ↑ ↓ de una a la otra (a la
         // misma posición, o la última si la otra es más corta).
-        // Panel lateral (pestañas y filas): ↑ ↓ recorren las filas de la pestaña; ← → mueven la barra elegida (brillo,
-        // volumen) sin tener que entrar con A. Las pestañas se cambian con LB/RB (ver onKey).
+        // Panel lateral (pestañas y filas): ↑ ↓ recorren las filas de la pestaña. El brillo y el volumen se mueven
+        // entrando con A (← →, y A o B para salir), como en el resto del panel. Las pestañas, con LB/RB (ver onKey).
         if (ThemeState.panelSide && !switcher) {
             val tabs = quickTabs(ui.items, ui.sub)
             val rows = tabs.firstOrNull { ui.sel in it } ?: tabs.firstOrNull() ?: return
             val c = rows.indexOf(ui.sel).coerceAtLeast(0)
             if (dy != 0) ui.sel = rows[(c + dy).coerceIn(0, rows.size - 1)]
-            else if (dx != 0 && ui.items.getOrNull(ui.sel)?.adjust != null) adjustSel(dx)
             return
         }
         // Todas las apps: una cuadrícula de [SWITCHER_COLS] columnas.
@@ -1069,12 +1071,15 @@ class GamePanel(private val svc: AutoModeService) {
         // El selector: las recientes y, en otra fila, todas las apps para abrir una nueva (una guía, el navegador…).
         if (switcher) {
             val skip = recents.toSet() + listOfNotNull(svc.foregroundApp)
-            val all = RecentApps.preferred(svc, RecentApps.launchable(svc).filter { it !in skip })
-            // Una fila corta (las favoritas y las más abiertas; solo las que caben en el ancho, si no se aplastaban) y al
-            // final "Todas las apps", que abre la lista completa aparte.
-            val fit = ((svc.resources.configuration.screenWidthDp - 80) / 122 - 1).coerceIn(3, SWITCHER_APPS)
-            all.take(fit).forEach { add(appItem(it)) }
-            if (all.size > fit) add(PanelItem(tr("Todas las apps", "All apps"), Icons.Outlined.Layers, PanelRow.MENU) {
+            // Abajo solo tus favoritas (antes se rellenaba con las más usadas y salían 7 apps al azar), un "+" para agregar
+            // otra (abre la lista completa, donde Y la fija) mientras haya lugar, y "Todas las apps".
+            val launch = RecentApps.launchable(svc)
+            val favs = RecentApps.favorites(svc).filter { it in launch && it !in skip }.take(SWITCHER_FAVS)
+            favs.forEach { add(appItem(it)) }
+            if (favs.size < SWITCHER_FAVS) add(PanelItem(tr("Favorita", "Favorite"), Icons.Outlined.Add, PanelRow.MENU) {
+                allApps = true; ui.allApps = true; refreshAll(); ui.sel = 0
+            })
+            add(PanelItem(tr("Todas las apps", "All apps"), DuoIcons.Games, PanelRow.MENU) {
                 allApps = true; ui.allApps = true; refreshAll(); ui.sel = 0
             })
             return@buildList

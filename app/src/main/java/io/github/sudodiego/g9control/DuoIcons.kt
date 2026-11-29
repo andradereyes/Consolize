@@ -18,16 +18,22 @@ object DuoIcons {
     private fun rrect(x: Float, y: Float, w: Float, h: Float, r: Float) =
         "M${x + r},$y h${w - 2 * r} a$r,$r 0 0,1 $r,$r v${h - 2 * r} a$r,$r 0 0,1 ${-r},$r h${-(w - 2 * r)} a$r,$r 0 0,1 ${-r},${-r} v${-(h - 2 * r)} a$r,$r 0 0,1 $r,${-r}z"
 
+    /**
+     * Los arcos con las banderas pegadas (forma corta de SVG: "a2 2 0 01-2 2") no los entiende el lector de Android y el
+     * ícono salía roto: se separan ("0 0 1 -2 2").
+     */
+    private fun nodes(d: String) = PathParser().parsePathString(
+        Regex("""(?<=\s)0 ([01])([01])(?=[-.\d])""").replace(d) { "0 ${it.groupValues[1]} ${it.groupValues[2]} " }).toNodes()
+
     /** [soft]: formas con relleno suave (y su contorno); [lines]: solo trazo; [solid]: rellenas del todo (puntos). */
     private fun icon(name: String, soft: List<String>, lines: List<String> = emptyList(), solid: List<String> = emptyList()): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             val ink = SolidColor(Color.Black)
-            soft.forEach { addPath(PathParser().parsePathString(it).toNodes(), fill = ink, fillAlpha = 0.22f) }
+            soft.forEach { addPath(nodes(it), fill = ink, fillAlpha = 0.22f) }
             (soft + lines).forEach {
-                addPath(PathParser().parsePathString(it).toNodes(), stroke = ink, strokeLineWidth = 2f,
-                    strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
+                addPath(nodes(it), stroke = ink, strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
             }
-            solid.forEach { addPath(PathParser().parsePathString(it).toNodes(), fill = ink) }
+            solid.forEach { addPath(nodes(it), fill = ink) }
         }.build()
 
     val Home = icon("duo.home", listOf("M4.5 11.2L12 4.8l7.5 6.4V19a1.5 1.5 0 01-1.5 1.5H6A1.5 1.5 0 014.5 19z"), listOf("M10 20.5v-5h4v5"))

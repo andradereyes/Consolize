@@ -1,5 +1,7 @@
 package io.github.sudodiego.g9control
 
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
@@ -524,35 +526,34 @@ private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Uni
     if (ui.tab != cur) ui.tab = cur
     val rows = tabs.getOrNull(cur).orEmpty()
     val scroll = androidx.compose.foundation.rememberScrollState()
-    LaunchedEffect(ui.sel, cur) {
-        val at = rows.indexOf(ui.sel).coerceAtLeast(0)
-        val rowPx = with(androidx.compose.ui.unit.Density(ctx)) { 62.dp.toPx() }.toInt()
-        val top = at * rowPx; val view = scroll.viewportSize
-        if (top < scroll.value) scroll.animateScrollTo(top) else if (top + rowPx > scroll.value + view) scroll.animateScrollTo(top + rowPx - view)
-    }
+    // Al cambiar de pestaña, la lista vuelve arriba (cada fila elegida se trae a la vista sola: ver QuickRow).
+    LaunchedEffect(cur) { scroll.scrollTo(0) }
     Surface(color = PANEL_BG, shape = shape, modifier = modifier.width(dims.width).fillMaxHeight()) {
         Column(Modifier.fillMaxSize().graphicsLayer { alpha = ui.fade }) {
-            // Cabecera: la imagen o el GIF (si no es un submenú), con la app, la hora, la batería y los datos fijados.
-            Box(Modifier.fillMaxWidth().height(if (ui.sub) 76.dp else 170.dp)) {
+            // Cabecera: la imagen o el GIF (si no es un submenú) con la app, la batería y la hora encima, arriba.
+            Box(Modifier.fillMaxWidth().height(if (ui.sub) 70.dp else ThemeState.panelHeaderH.coerceIn(96, 150).dp)) {
                 if (!ui.sub) {
                     PanelImage(Modifier.matchParentSize())
                     Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
-                        0f to Color.Transparent, 0.35f to Color.Transparent, 1f to PANEL_BG)))
+                        0f to Color.Black.copy(alpha = 0.35f), 0.45f to Color.Transparent, 1f to PANEL_BG)))
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(ui.title, color = PANEL_FG, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
+                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val ink = if (ui.sub) PANEL_FG else Color.White
+                    Text(ui.title, color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (!ui.sub) {
-                        if (ui.battery >= 0) { BatteryGlyph(ui.battery, ui.charging, ui.bypass, ui.held); Spacer(Modifier.width(8.dp)) }
-                        Text(ui.clock, color = PANEL_FG, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        if (ui.battery >= 0) { BatteryGlyph(ui.battery, ui.charging, ui.bypass, ui.held, ink = Color.White); Spacer(Modifier.width(8.dp)) }
+                        Text(ui.clock, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
-                if (!ui.sub && ui.stats) Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 18.dp, vertical = 10.dp)) { PanelStats() }
             }
+            // Los datos fijados (RAM, W…), en su propia fila debajo de la imagen: antes iban encima y tapaban el GIF y el nombre.
+            if (!ui.sub && ui.stats) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp)) { PanelStats() }
             Row(Modifier.weight(1f).fillMaxWidth()) {
-                // Pestañas: íconos en pastillas; la abierta, rellena del acento.
+                // Pestañas: íconos en pastillas; la abierta, rellena del acento. LB arriba y RB abajo: con ellos se cambian.
                 if (tabs.size > 1) Column(Modifier.width(70.dp).fillMaxHeight().background(Color.Black.copy(alpha = if (light) 0.04f else 0.18f))
                     .padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    KeyBadge("LB")
                     tabs.forEachIndexed { t, idx ->
                         val on = t == cur
                         Box(Modifier.size(50.dp).clip(RoundedCornerShape(18.dp)).background(if (on) PANEL_ACCENT else Color.Transparent)
@@ -560,6 +561,7 @@ private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Uni
                             Icon(quickTabIcon(ui.items, idx), null, Modifier.size(26.dp), tint = if (on) ON_TILE_ON else PANEL_MUTED)
                         }
                     }
+                    KeyBadge("RB")
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -577,11 +579,15 @@ private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Uni
  * Una fila del panel lateral: el ícono en su pastilla redondeada, el nombre y a la derecha su estado: una barra (brillo,
  * volumen), un interruptor si está encendido o apagado, o un valor corto. Elegida: fondo suave con el borde del acento.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun QuickRow(item: PanelItem, selected: Boolean, editing: Boolean, onClick: () -> Unit, onSet: (Float) -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     val edge = if (item.danger) Color(0xFFE5484D) else PANEL_ACCENT
-    Row(Modifier.fillMaxWidth().height(58.dp).clip(shape)
+    // La elegida se trae a la vista (antes la lista no seguía al cursor y la última de una pestaña quedaba cortada).
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(selected) { if (selected) runCatching { bring.bringIntoView() } }
+    Row(Modifier.fillMaxWidth().height(58.dp).bringIntoViewRequester(bring).clip(shape)
         .background(if (selected) PANEL_FG.copy(alpha = 0.08f) else Color.Transparent)
         .then(if (selected) Modifier.border(if (editing) 3.dp else 2.5.dp, edge, shape) else Modifier)
         .clickable(enabled = item.enabled, onClick = onClick).padding(start = 8.dp, end = 12.dp),
@@ -593,8 +599,12 @@ private fun QuickRow(item: PanelItem, selected: Boolean, editing: Boolean, onCli
         }
         Spacer(Modifier.width(14.dp))
         if (item.level != null) {
-            // Brillo, volumen: la barra ocupa la fila (← → la mueven; con el dedo se arrastra).
-            QuickSlider(item.level, Modifier.weight(1f), onSet)
+            // Brillo, volumen: la barra ocupa la fila (A entra y ← → la mueven; con el dedo se arrastra). Con el brillo
+            // automático, Android no dice el nivel real (el ajuste guardado queda bajo y la barra se iba al mínimo): la
+            // barra se atenúa y dice "Auto"; moverla apaga el automático.
+            val auto = item.sub?.startsWith("Auto") == true
+            QuickSlider(item.level, Modifier.weight(1f).graphicsLayer { alpha = if (auto) 0.4f else 1f }, onSet)
+            if (auto) { Spacer(Modifier.width(10.dp)); Text("Auto", color = PANEL_MUTED, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
         } else {
             Text(item.label, color = PANEL_FG.copy(alpha = if (item.enabled) 1f else 0.5f), fontSize = 17.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -607,19 +617,32 @@ private fun QuickRow(item: PanelItem, selected: Boolean, editing: Boolean, onCli
     }
 }
 
-/** Barra horizontal gruesa con perilla (brillo, volumen). */
+/**
+ * Barra horizontal gruesa con perilla (brillo, volumen). La perilla se ubica por posición (de 0 a 1 en lo que mide la
+ * barra menos la perilla): antes iba al final de un tramo del ancho del nivel y en el mínimo se aplastaba en una raya.
+ */
 @Composable
 private fun QuickSlider(level: Float, modifier: Modifier, onSet: (Float) -> Unit) {
     var w by remember { mutableIntStateOf(1) }
-    Box(modifier.height(30.dp).onSizeChanged { w = it.width.coerceAtLeast(1) }
+    val knob = 26.dp
+    BoxWithConstraints(modifier.height(30.dp).onSizeChanged { w = it.width.coerceAtLeast(1) }
         .pointerInput(Unit) { detectTapGestures { onSet(it.x / w) } }
         .pointerInput(Unit) { detectHorizontalDragGestures { ch, _ -> onSet(ch.position.x / w) } },
         contentAlignment = Alignment.CenterStart) {
+        val l = level.coerceIn(0f, 1f)
         Box(Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(PANEL_FG.copy(alpha = 0.15f)))
-        Box(Modifier.fillMaxWidth(level.coerceIn(0f, 1f)).height(10.dp).clip(RoundedCornerShape(5.dp)).background(PANEL_ACCENT))
-        Box(Modifier.fillMaxWidth(level.coerceIn(0.04f, 1f)), contentAlignment = Alignment.CenterEnd) {
-            Box(Modifier.size(26.dp).clip(RoundedCornerShape(13.dp)).background(Color.White).border(4.dp, PANEL_ACCENT, RoundedCornerShape(13.dp)))
-        }
+        Box(Modifier.width(knob / 2 + (maxWidth - knob) * l).height(10.dp).clip(RoundedCornerShape(5.dp)).background(PANEL_ACCENT))
+        Box(Modifier.offset(x = (maxWidth - knob) * l).size(knob).clip(RoundedCornerShape(13.dp)).background(Color.White)
+            .border(4.dp, PANEL_ACCENT, RoundedCornerShape(13.dp)))
+    }
+}
+
+/** Insignia de un botón del control (LB, RB) en el panel. */
+@Composable
+private fun KeyBadge(k: String) {
+    Box(Modifier.height(24.dp).widthIn(min = 38.dp).clip(RoundedCornerShape(12.dp)).background(PANEL_FG.copy(alpha = 0.85f))
+        .padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+        Text(k, color = PANEL_BG.copy(alpha = 1f), fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 
