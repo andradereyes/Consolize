@@ -817,7 +817,7 @@ private fun PanelFooter(ui: PanelUi, modifier: Modifier, compact: Boolean = fals
     // Los botones dibujados (como la barra de abajo de la app), no escritos: "A elegir · B cerrar" → insignias A y B.
     // [compact] (panel lateral): solo los botones con una o dos palabras; las frases largas se cortaban.
     ButtonHints(
-        if (ui.onTabs) tr("↑ ↓ pestaña · A entrar · B cerrar", "↑ ↓ tab · A enter · B close")
+        if (ui.onTabs) tr("A entrar · B cerrar", "A enter · B close")
         else ui.items.getOrNull(ui.sel)?.takeIf { ui.editing }?.hint
             ?: ui.items.getOrNull(ui.sel)?.takeIf { !ui.sub }?.foot
             // En el selector de apps (encabezado corto) va lo suyo: X cierra, no Y.

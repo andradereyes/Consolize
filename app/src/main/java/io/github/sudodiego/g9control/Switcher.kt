@@ -284,7 +284,8 @@ internal fun ButtonHints(text: String, ink: Color, modifier: Modifier = Modifier
                     }
                     Spacer(Modifier.width(4.dp))
                 }
-                val rest = words.drop(i).joinToString(" ")
+                // Con mayúscula inicial ("A Abrir", "B Volver").
+                val rest = words.drop(i).joinToString(" ").replaceFirstChar { it.uppercase() }
                 if (rest.isNotEmpty()) { Spacer(Modifier.width(3.dp)); Text(rest, fontSize = fontSize.sp, color = ink.copy(alpha = 0.85f), maxLines = 1) }
             }
         }
