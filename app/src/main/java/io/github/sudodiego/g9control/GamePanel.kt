@@ -951,9 +951,13 @@ class GamePanel(private val svc: AutoModeService) {
             refresh(); return
         }
         RecentApps.forget(svc, pkg)
+        // En el selector no hace falta el aviso: la tarjeta en rojo ya preguntó y la app desaparece de la fila.
         if (Shell.state == Shell.State.READY) {
             scope.launch { Memory.stop(svc, pkg) }
-            toast(tr("$name cerrada", "$name closed"), kind = NoteKind.OK)
+            if (!switcher) toast(tr("$name cerrada", "$name closed"), kind = NoteKind.OK)
+        } else if (switcher) scope.launch(Dispatchers.IO) {
+            // Sin Shizuku: que Android detenga sus procesos en segundo plano (es lo que se puede sin permisos especiales).
+            runCatching { svc.getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(pkg) }
         } else toast(tr("$name quitada de recientes", "$name removed from recents"), tr("Para cerrarla del todo hace falta Shizuku.", "Closing it fully needs Shizuku."))
         // En el selector, la selección sigue en la fila de las abiertas: en la que quedó en ese lugar (o la anterior, si
         // era la última). Antes saltaba a "Abrir otra app".
