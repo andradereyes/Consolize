@@ -117,6 +117,8 @@ fun PanelEditor(onDone: () -> Unit) {
 
     // Con el aspecto del panel de verdad (sus colores y su fondo), y las filas repartidas como en él.
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Arriba, qué se muestra (grupos enteros, mini monitor, % de batería); abajo, cada mosaico.
+        (ctx as? MainActivity)?.let { PanelShowControls(it) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
             PadBadge("A", round = true); Spacer(Modifier.width(6.dp))
             Text(if (picked != null || pickedSec != null) tr("Soltar", "Drop") else tr("Mover", "Move"), fontSize = 13.sp, color = c.onSurfaceVariant)

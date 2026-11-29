@@ -494,6 +494,36 @@ private fun ExpandHeader(title: String, open: Boolean, onClick: () -> Unit) {
 }
 
 /** Cómo se ve el panel de juego: su fondo (aparte del de la app) y el mini monitor. */
+/**
+ * Qué se muestra en el panel, dentro de Editar mosaicos: los grupos enteros como chips (apagar uno oculta todos sus
+ * mosaicos; uno por uno, con el ojo del editor), el mini monitor con sus datos y el % de batería de arriba.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PanelShowControls(a: MainActivity) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PANEL_SECTIONS.forEach { sec ->
+                val tiles = PanelTile.entries.filter { it.section == sec }
+                if (tiles.isEmpty()) return@forEach
+                val on = tiles.any { it !in ThemeState.panelHidden }
+                FilterChip(on, onClick = {
+                    ThemeState.panelHidden = if (!on) ThemeState.panelHidden - tiles.toSet() else ThemeState.panelHidden + tiles
+                    Prefs.setPanelHidden(a, ThemeState.panelHidden)
+                }, label = { Text(sec.label) }, leadingIcon = { Icon(DuoIcons.duo(sec.icon), null, Modifier.size(18.dp)) })
+            }
+        }
+        var stats by remember { mutableStateOf(Prefs.panelStats(a)) }
+        var pct by remember { mutableStateOf(Prefs.panelBatteryPct(a)) }
+        SwitchRow(tr("Mini monitor", "Mini monitor"), stats) { stats = it; Prefs.setPanelStats(a, it); ThemeState.panelStats = it }
+        if (stats) MultiChips(PanelStat.entries.map { it to it.label }, ThemeState.panelStatItems) { st, on ->
+            ThemeState.panelStatItems = if (on) ThemeState.panelStatItems + st else ThemeState.panelStatItems - st
+            Prefs.setPanelStatItems(a, ThemeState.panelStatItems)
+        }
+        SwitchRow(tr("Porcentaje de batería arriba", "Battery percentage at the top"), pct) { pct = it; Prefs.setPanelBatteryPct(a, it) }
+    }
+}
+
 @Composable
 internal fun PanelLookPanel(a: MainActivity) {
     var stats by remember { mutableStateOf(Prefs.panelStats(a)) }
@@ -525,36 +555,7 @@ internal fun PanelLookPanel(a: MainActivity) {
         }
         if (ThemeState.freezesGame) SliderRow(tr("Oscurecer", "Dim"), ThemeState.panelPauseDim, 0..90) { ThemeState.panelPauseDim = it; Prefs.setPanelPauseDim(a, it) }
     }
-    // Qué aparece en el panel: el mini monitor y sus datos, y cada mosaico (por grupo, como en el panel).
-    Panel(tr("Qué se muestra", "What it shows")) {
-        SwitchRow(tr("Mini monitor", "Mini monitor"), stats) {
-            stats = it; Prefs.setPanelStats(a, it); ThemeState.panelStats = it
-        }
-        var pct by remember { mutableStateOf(Prefs.panelBatteryPct(a)) }
-        SwitchRow(tr("Porcentaje de batería arriba", "Battery percentage at the top"), pct) { pct = it; Prefs.setPanelBatteryPct(a, it) }
-        if (stats) MultiChips(PanelStat.entries.map { it to it.label }, ThemeState.panelStatItems) { st, on ->
-            ThemeState.panelStatItems = if (on) ThemeState.panelStatItems + st else ThemeState.panelStatItems - st
-            Prefs.setPanelStatItems(a, ThemeState.panelStatItems)
-        }
-        // Grupos enteros de una vez (un panel muy cargado se aliviana sin ir mosaico por mosaico): apagar uno oculta
-        // todos sus mosaicos; encenderlo los muestra todos. Uno por uno, en "Editar mosaicos" (el ojo).
-        PANEL_SECTIONS.forEach { sec ->
-            val tiles = PanelTile.entries.filter { it.section == sec }
-            if (tiles.isEmpty()) return@forEach
-            val shown = tiles.count { it !in ThemeState.panelHidden }
-            val sub = when (shown) {
-                tiles.size -> null
-                0 -> tr("Oculto", "Hidden")
-                else -> tr("$shown de ${tiles.size} mosaicos", "$shown of ${tiles.size} tiles")
-            }
-            SwitchTile(sec.icon, sec.label, shown > 0, sub = sub) { on ->
-                ThemeState.panelHidden = if (on) ThemeState.panelHidden - tiles.toSet() else ThemeState.panelHidden + tiles
-                Prefs.setPanelHidden(a, ThemeState.panelHidden)
-            }
-        }
-        Text(tr("Para elegir mosaicos uno por uno: Vista previa → Editar mosaicos.", "To pick tiles one by one: Preview → Edit tiles."),
-            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    // "Qué se muestra" vive ahora dentro de Editar mosaicos (ver PanelShowControls): las dos cosas eran lo mismo.
 
     Panel(tr("Diseño", "Layout")) {
         ChoiceRow(tr("Estilo", "Style"), PanelStyle.entries.map { it to it.label }, ThemeState.panelStyle) { ThemeState.panelStyle = it; Prefs.setPanelStyle(a, it) }

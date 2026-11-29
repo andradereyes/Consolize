@@ -551,7 +551,8 @@ private fun HintBar(s: AppState) {
             val hints = if (s.capturing) listOf("B" to tr("Mantén 1 s para salir", "Hold 1 s to exit"))
             else if (s.editingMacro != null) listOf("A" to tr("Elegir", "Select"), "B" to tr("Cerrar macro", "Close macro"))
             else listOfNotNull("A" to tr("Elegir", "Select"),
-                "B" to if (s.bReady) tr("Suelta para salir", "Release to exit") else if (!s.atTop) tr("Volver", "Back") else tr("Mantén 2 s para salir", "Hold 2 s to exit"))
+                // Corto: el aro de B ya dice que hay que mantener ("Mantén 2 s para salir" se cortaba).
+                "B" to if (s.bReady) tr("Suelta", "Release") else if (!s.atTop) tr("Volver", "Back") else tr("Mantén: salir", "Hold: exit"))
             Row(glass.padding(start = 6.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 hints.forEachIndexed { i, (k, v) ->
                     if (i > 0) Spacer(Modifier.width(18.dp))

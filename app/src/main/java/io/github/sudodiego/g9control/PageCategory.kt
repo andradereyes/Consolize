@@ -321,7 +321,10 @@ private fun SettingsHub(s: AppState) {
     }
     Row(Modifier.widthIn(max = 1400.dp).fillMaxSize()) {
         val sideShape = RoundedCornerShape(24.dp)
-        Column(Modifier.width(290.dp).fillMaxHeight().bump(sideShape).clip(sideShape).background(cardColor())
+        // Con el foco en las opciones, la lista se achica a sus íconos y el contenido usa todo el ancho (Panel de juego
+        // quedaba apretado). Al volver a la lista, se abre de nuevo.
+        val sideW by androidx.compose.animation.core.animateDpAsState(if (inPane) 76.dp else 290.dp, androidx.compose.animation.core.tween(180), label = "lista")
+        Column(Modifier.width(sideW).fillMaxHeight().bump(sideShape).clip(sideShape).background(cardColor())
             .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(10.dp)
             .focusProperties { enter = { sideFocus[sel] } }.focusGroup(),
             verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -336,10 +339,12 @@ private fun SettingsHub(s: AppState) {
                 Row(Modifier.fillMaxWidth().focusRequester(sideFocus[i]).clip(shape).background(bg).focusHalo(focused, shape)
                     .clickable(interactionSource = src, indication = null) { sel = i; runCatching { paneFocus.requestFocus() } }
                     .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(g.icon, null, Modifier.size(22.dp), tint = if (on) acc else cardMuted())
-                    Spacer(Modifier.width(12.dp))
-                    Text(g.label(), fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                        color = if (on) acc else cardOn(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(DuoIcons.duo(g.icon), null, Modifier.size(24.dp), tint = if (on) acc else cardMuted())
+                    if (!inPane) {
+                        Spacer(Modifier.width(12.dp))
+                        Text(g.label(), fontSize = 16.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                            color = if (on) acc else cardOn(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
