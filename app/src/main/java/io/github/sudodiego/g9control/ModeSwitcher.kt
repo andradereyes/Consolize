@@ -119,6 +119,9 @@ object Prefs {
     /** Mini monitor en el panel (RAM, W, CPU y temperatura), siempre que se abre. */
     fun panelStats(ctx: Context) = sp(ctx).getBoolean("panel_stats", true)
     fun setPanelStats(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("panel_stats", v).apply()
+    /** Panel: el % junto al ícono de la batería, arriba (si no, solo el ícono). */
+    fun panelBatteryPct(ctx: Context) = sp(ctx).getBoolean("panel_battery_pct", true)
+    fun setPanelBatteryPct(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("panel_battery_pct", v).apply()
     fun setPanelLoop(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("panel_loop", v).apply()
     fun panelFill(ctx: Context) = sp(ctx).getInt("panel_fill", 25)
     fun setPanelFill(ctx: Context, v: Int) = sp(ctx).edit().putInt("panel_fill", v).apply()

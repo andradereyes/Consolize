@@ -48,7 +48,10 @@ object DuoIcons {
     val Speed = icon("duo.speed", listOf("M3.5 16.5a8.5 8.5 0 0117 0z"), listOf("M12 16.5l3.6-4.6"), listOf(circle(12f, 16.5f, 1.5f)))
     val Wifi = icon("duo.wifi", emptyList(), listOf("M3.5 9.5a12.5 12.5 0 0117 0M6.5 13a8 8 0 0111 0M9.5 16.5a3.6 3.6 0 015 0"), listOf(circle(12f, 19.4f, 1.3f)))
     val Bluetooth = icon("duo.bt", emptyList(), listOf("M7 7.5l9.5 9-4.5 4V3.5l4.5 4L7 16.5"))
-    val Rotate = icon("duo.rot", listOf(rrect(7.5f, 3.5f, 9f, 17f, 2.8f)), listOf("M3 10a9 9 0 002.5 7M21 14a9 9 0 00-2.5-7"))
+    // Rotar: la tablet acostada y una flecha que da la vuelta por arriba.
+    val Rotate = icon("duo.rot", listOf(rrect(3f, 10f, 15f, 10f, 2.5f)), listOf("M8 6.5a8 8 0 0 1 12 5.5", "M20.5 8.5v3.5h-3.5"))
+    // La tablet (la pestaña de pantalla y conexión): de pie, con su cámara arriba.
+    val Tablet = icon("duo.tablet", listOf(rrect(5f, 2.5f, 14f, 19f, 3f)), listOf("M10.5 18.5h3"), listOf(circle(12f, 5.5f, 0.9f)))
     val Moon = icon("duo.moon", listOf("M19.5 14.5A8 8 0 019.5 4.5a8 8 0 1010 10z"), listOf("M17 4.5v3M15.5 6h3"))
     val Sun = icon("duo.sun", listOf(circle(12f, 12f, 4.2f)), listOf("M12 2.8v1.6M12 19.6v1.6M2.8 12h1.6M19.6 12h1.6M5.5 5.5l1.1 1.1M17.4 17.4l1.1 1.1M5.5 18.5l1.1-1.1M17.4 6.6l1.1-1.1"))
     val Volume = icon("duo.vol", listOf("M4 9.5h3.5L12 5.5v13l-4.5-4H4z"), listOf("M15.5 9a4.2 4.2 0 010 6M18 6.5a8 8 0 010 11"))
@@ -68,6 +71,7 @@ object DuoIcons {
         "Wifi" -> Wifi
         "Bluetooth" -> Bluetooth
         "ScreenRotation" -> Rotate
+        "TabletAndroid" -> Tablet
         "NightsStay", "Bedtime", "DarkMode" -> Moon
         "BrightnessMedium", "BrightnessAuto", "LightMode" -> Sun
         "VolumeUp" -> Volume

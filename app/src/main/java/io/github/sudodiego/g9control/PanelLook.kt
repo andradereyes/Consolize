@@ -143,6 +143,8 @@ internal class PanelItem(
     val appIcon: androidx.compose.ui.graphics.ImageBitmap? = null,
     /** La última imagen de la app (selector de apps), si se tomó alguna. */
     val thumb: androidx.compose.ui.graphics.ImageBitmap? = null,
+    /** El paquete, si el ítem es una app (selector de apps: para saber si Android la cerró). */
+    val pkg: String? = null,
     /** En rojo: lo que va a pasar no se deshace (cerrar una reciente, a la espera de confirmar). */
     val danger: Boolean = false,
     /** Línea de abajo mientras está elegido (qué hacen A e Y): así [sub] dice solo el estado y no se corta. */
@@ -286,6 +288,12 @@ internal class PanelUi {
     var allApps by mutableStateOf(false)
     /** Panel lateral: la pestaña abierta (ver [quickTabs]). */
     var tab by mutableIntStateOf(0)
+    /** Panel lateral: el foco está en las pestañas (← desde la lista), no en las filas. */
+    var onTabs by mutableStateOf(false)
+    /** Arriba, el % junto al ícono de la batería. */
+    var batteryPct by mutableStateOf(true)
+    /** Selector: apps abiertas que Android ya cerró (se ve con Shizuku). */
+    var closed by mutableStateOf(setOf<String>())
     var page: ((Int) -> Unit)? = null
 }
 
@@ -502,10 +510,23 @@ internal fun quickTabs(items: List<PanelItem>, sub: Boolean): List<List<Int>> {
     return groups.map { g -> items.indices.filter { items[it].section in g } }.filter { it.isNotEmpty() }
 }
 
+/**
+ * Las líneas de una pestaña: casi siempre una fila por ítem, pero una barra (brillo, volumen) y el botón que la sigue
+ * (brillo automático, silencio) van juntos en la misma línea. ← → pasan de la barra a su botón.
+ */
+internal fun quickLines(items: List<PanelItem>, tab: List<Int>): List<List<Int>> = buildList {
+    var k = 0
+    while (k < tab.size) {
+        val i = tab[k]; val next = tab.getOrNull(k + 1)
+        if (items[i].level != null && next != null && items[next].section == PanelRow.SLIDER && items[next].level == null) { add(listOf(i, next)); k += 2 }
+        else { add(listOf(i)); k++ }
+    }
+}
+
 /** El ícono de cada pestaña (en el orden de [quickTabs]). */
 private fun quickTabIcon(items: List<PanelItem>, tab: List<Int>): ImageVector = when (items.getOrNull(tab.firstOrNull() ?: -1)?.section) {
     PanelRow.SLIDER, PanelRow.GAME -> DuoIcons.Sliders
-    PanelRow.SCREEN -> DuoIcons.Sun
+    PanelRow.SCREEN -> DuoIcons.Tablet
     PanelRow.RECENT -> DuoIcons.Layers
     else -> DuoIcons.Home
 }
@@ -542,13 +563,18 @@ private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Uni
                     Text(ui.title, color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (!ui.sub) {
-                        if (ui.battery >= 0) { BatteryGlyph(ui.battery, ui.charging, ui.bypass, ui.held, ink = Color.White); Spacer(Modifier.width(8.dp)) }
+                        if (ui.battery >= 0) {
+                            BatteryGlyph(ui.battery, ui.charging, ui.bypass, ui.held, ink = Color.White); Spacer(Modifier.width(6.dp))
+                            // El % solo si se quiere (Ajustes → Panel de juego → Qué se muestra).
+                            if (ui.batteryPct) { Text("${ui.battery} %", color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1); Spacer(Modifier.width(12.dp)) }
+                            else Spacer(Modifier.width(4.dp))
+                        }
                         Text(ui.clock, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                 }
             }
-            // Los datos fijados (RAM, W…), en su propia fila debajo de la imagen: antes iban encima y tapaban el GIF y el nombre.
-            if (!ui.sub && ui.stats) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 6.dp)) { PanelStats() }
+            // Los datos fijados (RAM, W…), en su propia fila debajo de la imagen y con aire (antes iban pegados o encima).
+            if (!ui.sub && ui.stats) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 8.dp)) { PanelStats() }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 // Pestañas: íconos en pastillas; la abierta, rellena del acento. LB arriba y RB abajo: con ellos se cambian.
                 if (tabs.size > 1) Column(Modifier.width(70.dp).fillMaxHeight().background(Color.Black.copy(alpha = if (light) 0.04f else 0.18f))
@@ -556,7 +582,9 @@ private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Uni
                     KeyBadge("LB")
                     tabs.forEachIndexed { t, idx ->
                         val on = t == cur
+                        // Con el foco en las pestañas (← desde la lista), la abierta lleva además un aro.
                         Box(Modifier.size(50.dp).clip(RoundedCornerShape(18.dp)).background(if (on) PANEL_ACCENT else Color.Transparent)
+                            .then(if (on && ui.onTabs) Modifier.border(3.dp, PANEL_FG, RoundedCornerShape(18.dp)) else Modifier)
                             .clickable { idx.firstOrNull()?.let { ui.sel = it } }, contentAlignment = Alignment.Center) {
                             Icon(quickTabIcon(ui.items, idx), null, Modifier.size(26.dp), tint = if (on) ON_TILE_ON else PANEL_MUTED)
                         }
@@ -565,12 +593,19 @@ private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Uni
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    rows.forEach { i ->
-                        QuickRow(ui.items[i], i == ui.sel, ui.editing && i == ui.sel, { onPick(i) }) { onSet(i, it) }
+                    quickLines(ui.items, rows).forEach { line ->
+                        val i = line[0]
+                        val selRow = !ui.onTabs && i == ui.sel
+                        if (line.size == 1) QuickRow(ui.items[i], selRow, ui.editing && selRow, { onPick(i) }) { onSet(i, it) }
+                        else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.weight(1f)) { QuickRow(ui.items[i], selRow, ui.editing && selRow, { onPick(i) }) { onSet(i, it) } }
+                            val j = line[1]
+                            QuickSideButton(ui.items[j], !ui.onTabs && j == ui.sel) { onPick(j) }
+                        }
                     }
                 }
             }
-            PanelFooter(ui, Modifier.align(Alignment.End).padding(horizontal = 22.dp, vertical = 14.dp))
+            PanelFooter(ui, Modifier.align(Alignment.End).padding(horizontal = 22.dp, vertical = 14.dp), compact = true)
         }
     }
 }
@@ -634,6 +669,21 @@ private fun QuickSlider(level: Float, modifier: Modifier, onSet: (Float) -> Unit
         Box(Modifier.width(knob / 2 + (maxWidth - knob) * l).height(10.dp).clip(RoundedCornerShape(5.dp)).background(PANEL_ACCENT))
         Box(Modifier.offset(x = (maxWidth - knob) * l).size(knob).clip(RoundedCornerShape(13.dp)).background(Color.White)
             .border(4.dp, PANEL_ACCENT, RoundedCornerShape(13.dp)))
+    }
+}
+
+/** El botón al lado de una barra (brillo automático, silencio): solo su ícono, relleno del acento si está encendido. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun QuickSideButton(item: PanelItem, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    LaunchedEffect(selected) { if (selected) runCatching { bring.bringIntoView() } }
+    Box(Modifier.size(58.dp).bringIntoViewRequester(bring).clip(shape)
+        .background(if (item.active) PANEL_ACCENT else PANEL_FG.copy(alpha = 0.08f))
+        .then(if (selected) Modifier.border(2.5.dp, PANEL_ACCENT.takeIf { !item.active } ?: PANEL_FG, shape) else Modifier)
+        .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Icon(DuoIcons.duo(item.icon), item.label, Modifier.size(26.dp), tint = if (item.active) ON_TILE_ON else PANEL_FG)
     }
 }
 
@@ -763,17 +813,19 @@ private fun PanelGrid(ui: PanelUi, fixed: Boolean, modifier: Modifier, onPick: (
 
 /** La línea de abajo: qué hace cada botón ahora (o lo propio del submenú). */
 @Composable
-private fun PanelFooter(ui: PanelUi, modifier: Modifier) {
+private fun PanelFooter(ui: PanelUi, modifier: Modifier, compact: Boolean = false) {
     // Los botones dibujados (como la barra de abajo de la app), no escritos: "A elegir · B cerrar" → insignias A y B.
+    // [compact] (panel lateral): solo los botones con una o dos palabras; las frases largas se cortaban.
     ButtonHints(
-        ui.items.getOrNull(ui.sel)?.takeIf { ui.editing }?.hint
+        if (ui.onTabs) tr("↑ ↓ pestaña · A entrar · B cerrar", "↑ ↓ tab · A enter · B close")
+        else ui.items.getOrNull(ui.sel)?.takeIf { ui.editing }?.hint
             ?: ui.items.getOrNull(ui.sel)?.takeIf { !ui.sub }?.foot
             // En el selector de apps (encabezado corto) va lo suyo: X cierra, no Y.
             ?: ui.items.getOrNull(ui.sel)?.takeIf { it.section == PanelRow.RECENT && !ui.sub }?.let {
                 tr("A volver · Y cerrar · B salir", "A resume · Y close · B exit") }
             ?: ui.footer ?: if (ui.sub) tr("A elegir · B volver", "A select · B back")
             else tr("A elegir · B cerrar", "A select · B close"),
-        PANEL_FG, modifier, fontSize = 12)
+        PANEL_FG, modifier, fontSize = if (compact) 14 else 12, compact = compact)
 }
 
 /**

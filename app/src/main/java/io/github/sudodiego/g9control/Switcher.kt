@@ -77,15 +77,10 @@ internal fun SwitcherStrip(ui: PanelUi, onPick: (Int) -> Unit, onOutside: () -> 
                 }
                 Spacer(Modifier.height(18.dp))
             }
-            if (apps.isNotEmpty()) {
-                // Qué hace cada botón en la fila de abajo, solo mientras se está en ella (no ocupa lugar si no).
-                Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
-                    if (!onCards) ButtonHints(tr("A abrir · Y favorita", "A open · Y favorite"), Color.White, fontSize = 13)
-                }
-                AppsRow(ui, apps, onPick)
-            }
-            Spacer(Modifier.height(18.dp))
-            BottomBar(ui)
+            // Los botones van abajo, en la barra (encima de la fila se pisaban con la app agrandada).
+            if (apps.isNotEmpty()) { Spacer(Modifier.height(16.dp)); AppsRow(ui, apps, onPick) }
+            Spacer(Modifier.height(22.dp))
+            BottomBar(ui, onCards)
         }
     }
 }
@@ -126,14 +121,14 @@ private fun Carousel(ui: PanelUi, recent: List<Int>, current: Int, onCards: Bool
     val side = w * 0.62f
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         recent.getOrNull(pos - 1)?.let { i ->
-            SwitcherCard(ui.items[i], selected = false, focused = false, width = side,
+            SwitcherCard(ui.items[i], selected = false, focused = false, width = side, closed = ui.items[i].pkg in ui.closed,
                 modifier = Modifier.offset(x = -(w / 2 + gap + side / 2)).graphicsLayer { alpha = 0.55f }) { onPick(i) }
         }
         recent.getOrNull(pos + 1)?.let { i ->
-            SwitcherCard(ui.items[i], selected = false, focused = false, width = side,
+            SwitcherCard(ui.items[i], selected = false, focused = false, width = side, closed = ui.items[i].pkg in ui.closed,
                 modifier = Modifier.offset(x = w / 2 + gap + side / 2).graphicsLayer { alpha = 0.55f }) { onPick(i) }
         }
-        SwitcherCard(ui.items[current], selected = true, focused = onCards, width = w, modifier = Modifier) { onPick(current) }
+        SwitcherCard(ui.items[current], selected = true, focused = onCards, width = w, closed = ui.items[current].pkg in ui.closed, modifier = Modifier) { onPick(current) }
     }
 }
 
@@ -142,7 +137,7 @@ private fun Carousel(ui: PanelUi, recent: List<Int>, current: Int, onCards: Bool
  * grande). La elegida lleva el borde del acento y, dentro, los botones A y X. A punto de cerrarse se tiñe de rojo.
  */
 @Composable
-private fun SwitcherCard(item: PanelItem, selected: Boolean, focused: Boolean, width: Dp, modifier: Modifier, onClick: () -> Unit) {
+private fun SwitcherCard(item: PanelItem, selected: Boolean, focused: Boolean, width: Dp, closed: Boolean = false, modifier: Modifier, onClick: () -> Unit) {
     val accent = PANEL_ACCENT
     val edge by animateColorAsState(if (item.danger) SW_RED else if (focused) accent else Color.White.copy(alpha = 0.10f), label = "borde")
     val scale by animateFloatAsState(if (focused) 1f else 0.97f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "carta")
@@ -153,8 +148,17 @@ private fun SwitcherCard(item: PanelItem, selected: Boolean, focused: Boolean, w
         // Como una carátula: la imagen llena la tarjeta y el ícono y el nombre van encima, abajo, sobre una sombra.
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)
             .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.45f), Color(0xFF151B2E)))), contentAlignment = Alignment.Center) {
-            if (item.thumb != null) Image(item.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else item.appIcon?.let { Image(it, null, Modifier.size(if (selected) 110.dp else 70.dp).clip(RoundedCornerShape(26.dp))) }
+            // Android la cerró (se ve con Shizuku): la imagen apagada y en gris, con la marca arriba; abrirla la empieza de nuevo.
+            val dim = if (closed) Modifier.graphicsLayer { alpha = 0.45f } else Modifier
+            val gray = if (closed) androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) }) else null
+            if (item.thumb != null) Image(item.thumb, null, Modifier.fillMaxSize().then(dim), contentScale = ContentScale.Crop, colorFilter = gray)
+            else item.appIcon?.let { Image(it, null, Modifier.size(if (selected) 110.dp else 70.dp).clip(RoundedCornerShape(26.dp)).then(dim), colorFilter = gray) }
+            if (closed) Row(Modifier.align(Alignment.TopStart).padding(12.dp).clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.7f))
+                .padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(DuoIcons.Moon, null, Modifier.size(16.dp), tint = Color.White)
+                Spacer(Modifier.width(6.dp))
+                Text(tr("Se cerró", "Closed"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            }
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
                 Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
                     .padding(start = 18.dp, end = 18.dp, top = 28.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -195,7 +199,7 @@ private fun AppsRow(ui: PanelUi, apps: List<Int>, onPick: (Int) -> Unit) {
 
 /** Abajo, una barra: la memoria a la izquierda (barra verde, naranja o roja; texto solo si está justa) y B al centro. */
 @Composable
-private fun BottomBar(ui: PanelUi) {
+private fun BottomBar(ui: PanelUi, onCards: Boolean) {
     val col = when (ui.memLevel) { Memory.Level.OK -> SW_OK; Memory.Level.LOW -> SW_WARN; Memory.Level.CRITICAL -> SW_BAD }
     // La memoria (con su aviso, que puede ser largo) ocupa lo que haya a la izquierda; B va a la derecha. Antes B iba al
     // centro y el aviso le pasaba por encima.
@@ -211,7 +215,9 @@ private fun BottomBar(ui: PanelUi) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         Spacer(Modifier.width(24.dp))
-        ButtonHints(tr("B volver al juego", "B back to the game"), Color.White, fontSize = 17)
+        // Lo que hacen los botones donde está el foco: en las abiertas, B al juego (A y X van en la tarjeta); abajo, A, Y y B.
+        ButtonHints(if (onCards) tr("B volver al juego", "B back to the game")
+            else tr("A abrir · Y favorita · B al juego", "A open · Y favorite · B to the game"), Color.White, fontSize = 17)
     }
 }
 
@@ -241,11 +247,19 @@ private val HINT_KEYS = setOf("A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", 
  * pone las dos insignias.
  */
 @Composable
-internal fun ButtonHints(text: String, ink: Color, modifier: Modifier = Modifier, fontSize: Int = 14) {
+internal fun ButtonHints(text: String, ink: Color, modifier: Modifier = Modifier, fontSize: Int = 14, compact: Boolean = false) {
     if (text.isBlank()) return
     val badge = (fontSize + 10).dp
+    // [compact]: solo las partes que empiezan con un botón, y de cada una el botón con sus dos primeras palabras.
+    val parts = text.split(" · ").let { ps ->
+        if (!compact) ps else ps.mapNotNull { p ->
+            val w = p.trim().split(' ')
+            val k = w.takeWhile { it in HINT_KEYS || it == "o" }
+            if (k.none { it in HINT_KEYS }) null else (k + w.drop(k.size).take(2)).joinToString(" ")
+        }
+    }
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (fontSize < 14) 12.dp else 18.dp)) {
-        text.split(" · ").forEach { part ->
+        parts.forEach { part ->
             val words = part.trim().split(' ')
             val keys = mutableListOf<String>()
             var i = 0
@@ -261,7 +275,12 @@ internal fun ButtonHints(text: String, ink: Color, modifier: Modifier = Modifier
                     Box(Modifier.height(badge).widthIn(min = badge).clip(RoundedCornerShape(if (round) badge / 2 else 7.dp))
                         .background(ink.copy(alpha = 0.92f)).padding(horizontal = if (round) 0.dp else 6.dp),
                         contentAlignment = Alignment.Center) {
-                        Text(k, fontSize = (fontSize - 2).sp, fontWeight = FontWeight.Bold, color = if (ink.luminanceIsLight()) Color(0xFF14203A) else Color.White)
+                        // Sin el relleno de la fuente arriba y abajo: así la letra queda al centro del círculo.
+                        Text(k, fontSize = (fontSize - 2).sp, fontWeight = FontWeight.Bold, color = if (ink.luminanceIsLight()) Color(0xFF14203A) else Color.White,
+                            style = androidx.compose.ui.text.TextStyle(
+                                platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false),
+                                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                                    androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both)))
                     }
                     Spacer(Modifier.width(4.dp))
                 }

@@ -530,6 +530,8 @@ internal fun PanelLookPanel(a: MainActivity) {
         SwitchRow(tr("Mini monitor", "Mini monitor"), stats) {
             stats = it; Prefs.setPanelStats(a, it); ThemeState.panelStats = it
         }
+        var pct by remember { mutableStateOf(Prefs.panelBatteryPct(a)) }
+        SwitchRow(tr("Porcentaje de batería arriba", "Battery percentage at the top"), pct) { pct = it; Prefs.setPanelBatteryPct(a, it) }
         if (stats) MultiChips(PanelStat.entries.map { it to it.label }, ThemeState.panelStatItems) { st, on ->
             ThemeState.panelStatItems = if (on) ThemeState.panelStatItems + st else ThemeState.panelStatItems - st
             Prefs.setPanelStatItems(a, ThemeState.panelStatItems)

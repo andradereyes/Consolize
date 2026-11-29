@@ -180,7 +180,15 @@ class GamePanel(private val svc: AutoModeService) {
         if (isOpen && !switcher) hide()
         switcher = true
         changedAt = android.os.SystemClock.uptimeMillis()
+        ui.closed = emptySet()
         showNow()   // sin "juego en pausa": tiene que abrir al instante
+        // Con Shizuku: cuáles de las abiertas ya no están corriendo (Android las cerró por memoria, como Dusklight una
+        // noche). Sin Shizuku Android no deja saber si otra app sigue viva.
+        if (Shell.state == Shell.State.READY) scope.launch {
+            val pkgs = ui.items.mapNotNull { it.pkg }
+            val dead = pkgs.filter { Shell.run(Shell.pidof(it)).isNullOrBlank() }.toSet()
+            if (switcher && isOpen) ui.closed = dead
+        }
     }
 
     fun show() {
@@ -233,7 +241,7 @@ class GamePanel(private val svc: AutoModeService) {
         ThemeState.systemDark = (svc.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
         grabThumb()
-        allApps = false; ui.allApps = false
+        allApps = false; ui.allApps = false; ui.onTabs = false
         inPerfMenu = false
         ui.editing = false
         recentStart = 0
@@ -310,6 +318,7 @@ class GamePanel(private val svc: AutoModeService) {
         ui.sub = false; ui.footer = null
         ui.title = appLabel(svc.foregroundApp)
         ui.stats = Prefs.panelStats(svc)
+        ui.batteryPct = Prefs.panelBatteryPct(svc)
         if (switcher) {
             // Encabezado corto (sin batería ni monitor) y qué hace cada botón.
             ui.sub = true; ui.stats = false
@@ -747,6 +756,11 @@ class GamePanel(private val svc: AutoModeService) {
             // En el selector, B con la pregunta de cerrar a la vista es "no" (no sale del selector).
             if (switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_B || e.keyCode == KeyEvent.KEYCODE_BACK)) return true
         }
+        // Panel lateral con el foco en las pestañas: A vuelve a la lista (no corre la fila elegida).
+        if (ThemeState.panelSide && !switcher && ui.onTabs && (e.keyCode == KeyEvent.KEYCODE_BUTTON_A || e.keyCode == KeyEvent.KEYCODE_DPAD_CENTER)) {
+            if (e.repeatCount == 0) ui.onTabs = false
+            return true
+        }
         // Panel lateral: LB y RB cambian de pestaña (como en toda la app: LB/RB cambian de sección).
         if (ThemeState.panelSide && !switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || e.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
             if (e.repeatCount == 0) {
@@ -871,11 +885,25 @@ class GamePanel(private val svc: AutoModeService) {
         // misma posición, o la última si la otra es más corta).
         // Panel lateral (pestañas y filas): ↑ ↓ recorren las filas de la pestaña. El brillo y el volumen se mueven
         // entrando con A (← →, y A o B para salir), como en el resto del panel. Las pestañas, con LB/RB (ver onKey).
+        // ← desde la primera columna entra a las pestañas: ahí ↑ ↓ las recorren y → (o A) vuelve a la lista. En una línea
+        // con barra y botón (brillo y brillo automático), ← → pasan entre los dos.
         if (ThemeState.panelSide && !switcher) {
             val tabs = quickTabs(ui.items, ui.sub)
-            val rows = tabs.firstOrNull { ui.sel in it } ?: tabs.firstOrNull() ?: return
-            val c = rows.indexOf(ui.sel).coerceAtLeast(0)
-            if (dy != 0) ui.sel = rows[(c + dy).coerceIn(0, rows.size - 1)]
+            val t = tabs.indexOfFirst { ui.sel in it }.coerceAtLeast(0)
+            val rows = tabs.getOrNull(t) ?: return
+            if (ui.onTabs) {
+                if (dy != 0) tabs.getOrNull(t + dy)?.let { ui.sel = it.first() }
+                else if (dx > 0) ui.onTabs = false
+                return
+            }
+            val lines = quickLines(ui.items, rows)
+            val l = lines.indexOfFirst { ui.sel in it }.coerceAtLeast(0)
+            val c = lines[l].indexOf(ui.sel).coerceAtLeast(0)
+            when {
+                dy != 0 -> lines.getOrNull(l + dy)?.let { ui.sel = it[c.coerceAtMost(it.size - 1)] }
+                dx < 0 && c == 0 -> { if (tabs.size > 1) ui.onTabs = true }
+                dx != 0 -> ui.sel = lines[l][(c + dx).coerceIn(0, lines[l].size - 1)]
+            }
             return
         }
         // Todas las apps: una cuadrícula de [SWITCHER_COLS] columnas.
@@ -1063,7 +1091,7 @@ class GamePanel(private val svc: AutoModeService) {
             val armed = closeArmed == pkg
             val item = PanelItem(RecentApps.label(svc, pkg), Icons.Outlined.Layers, PanelRow.RECENT,
                 sub = if (switcher) RecentApps.ago(svc, pkg) else if (armed) tr("¿Cerrar? Pulsa Y", "Close? Press Y") else tr("Volver", "Resume"),
-                danger = armed, appIcon = RecentApps.icon(svc, pkg), thumb = if (switcher) AppThumbs.get(svc, pkg) else null,
+                danger = armed, appIcon = RecentApps.icon(svc, pkg), thumb = if (switcher) AppThumbs.get(svc, pkg) else null, pkg = pkg,
                 alt = { closeRecent(pkg) }) { hide(); RecentApps.open(svc, pkg) }
             // En el selector salen siempre (aunque se hayan ocultado del panel).
             if (switcher) add(item) else addTile(PanelTile.RECENTS, item)
@@ -1076,7 +1104,7 @@ class GamePanel(private val svc: AutoModeService) {
             val launch = RecentApps.launchable(svc)
             val favs = RecentApps.favorites(svc).filter { it in launch && it !in skip }.take(SWITCHER_FAVS)
             favs.forEach { add(appItem(it)) }
-            if (favs.size < SWITCHER_FAVS) add(PanelItem(tr("Favorita", "Favorite"), Icons.Outlined.Add, PanelRow.MENU) {
+            if (favs.size < SWITCHER_FAVS) add(PanelItem(tr("Añadir", "Add"), Icons.Outlined.Add, PanelRow.MENU) {
                 allApps = true; ui.allApps = true; refreshAll(); ui.sel = 0
             })
             add(PanelItem(tr("Todas las apps", "All apps"), DuoIcons.Games, PanelRow.MENU) {
@@ -1252,7 +1280,7 @@ class GamePanel(private val svc: AutoModeService) {
         addTile(PanelTile.ROTATE, PanelItem(tr("Rotar", "Rotate"), Icons.Outlined.ScreenRotation, PanelRow.SCREEN,
             sub = if (!Rotation.available) tr("Necesita Shizuku", "Needs Shizuku") else Rotation.current?.label ?: tr("Como estaba", "As it was"),
             active = Rotation.current != null, enabled = Rotation.available,
-            foot = tr("A rotar · Y volver a como estaba · B cerrar", "A rotate · Y back to how it was · B close"),
+            foot = tr("A rotar · Y orientación original · B cerrar", "A rotate · Y original orientation · B close"),
             alt = { scope.launch { Rotation.restore(); refresh(); toast(tr("Rotación como estaba", "Rotation as it was")) } }) {
             scope.launch { Rotation.next(svc)?.let { refresh(); toast(tr("Pantalla: ", "Screen: ") + it.label) } }
         })
