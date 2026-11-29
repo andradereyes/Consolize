@@ -521,10 +521,12 @@ private fun MemoryBar(a: MainActivity) {
     val gb = m.freeBytes / 1_073_741_824.0
     val ok = androidx.compose.ui.graphics.Color(0xFF2E9E6B)
     val warn = androidx.compose.ui.graphics.Color(0xFFD9822B)
-    val (msg, col) = when {
-        gb >= 2.0 -> tr("Hay espacio para otra app", "There is room for another app") to ok
-        gb >= 1.0 -> tr("Queda poca: abrir otra puede cerrar una en suspensión", "Running low: opening another may close a suspended one") to warn
-        else -> tr("Casi llena: Android cerrará apps en suspensión", "Almost full: Android will close suspended apps") to c.error
+    // El mismo criterio que el selector de apps (memoria disponible y swap libre, ver Memory.pressure).
+    val level = remember(tick) { Memory.pressure().level }
+    val (msg, col) = when (level) {
+        Memory.Level.OK -> tr("Hay espacio para otra app", "There is room for another app") to ok
+        Memory.Level.LOW -> tr("Queda poca: abrir otra puede cerrar una en suspensión", "Running low: opening another may close a suspended one") to warn
+        Memory.Level.CRITICAL -> tr("Casi llena: Android cerrará apps en suspensión", "Almost full: Android will close suspended apps") to c.error
     }
     val shape = RoundedCornerShape(20.dp)
     Row(Modifier.fillMaxWidth().bump(shape).clip(shape).background(cardColor()).padding(horizontal = 18.dp, vertical = 14.dp),

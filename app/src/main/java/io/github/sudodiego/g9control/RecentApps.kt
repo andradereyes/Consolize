@@ -50,6 +50,35 @@ object RecentApps {
     /** Cuándo estuvo al frente por última vez (ms, reloj de pared); 0 = no se sabe (anotada antes de guardarlo). */
     fun lastSeen(ctx: Context, pkg: String): Long = sp(ctx).getLong("at_$pkg", 0)
 
+    /** "Hace 5 min", "Hace 2 h"…; null si no se sabe. */
+    fun ago(ctx: Context, pkg: String): String? {
+        val at = lastSeen(ctx, pkg).takeIf { it > 0 } ?: return null
+        val m = (System.currentTimeMillis() - at) / 60_000
+        return when {
+            m < 1 -> tr("Hace un momento", "Just now")
+            m < 60 -> tr("Hace $m min", "$m min ago")
+            m < 24 * 60 -> tr("Hace ${m / 60} h", "${m / 60} h ago")
+            else -> tr("Hace ${m / (24 * 60)} d", "${m / (24 * 60)} d ago")
+        }
+    }
+
+    /** Las apps que se pueden abrir desde el cajón (sin esta ni los launchers): los juegos primero, después por nombre. */
+    fun launchable(ctx: Context): List<String> {
+        val pm = ctx.packageManager
+        val home = homes ?: pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            .map { it.activityInfo.packageName }.toSet().also { homes = it }
+        return pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+            .map { it.activityInfo.applicationInfo }.distinctBy { it.packageName }
+            .filter { it.packageName != ctx.packageName && it.packageName !in home }
+            .map { info ->
+                @Suppress("DEPRECATION")
+                val game = info.category == android.content.pm.ApplicationInfo.CATEGORY_GAME ||
+                    (info.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0
+                Triple(info.packageName, pm.getApplicationLabel(info).toString(), game)
+            }
+            .sortedWith(compareBy({ !it.third }, { it.second.lowercase() })).map { it.first }
+    }
+
     /** Quitarla de la lista (se cerró desde el panel). Vuelve a aparecer si se abre de nuevo. */
     fun forget(ctx: Context, pkg: String) {
         tasks.remove(pkg)

@@ -549,6 +549,8 @@ class AutoModeService : AccessibilityService() {
         RecentApps.push(this, pkg)
         panel.hide()
         panel.onAppChanged()
+        // Su imagen para el selector de apps e Inicio: a los 5 s de llegar y después cada minuto mientras siga al frente.
+        main.removeCallbacks(thumbTick); main.postDelayed(thumbTick, 5000)
         // Bypass automático: otra app, otra decisión ("solo en juegos"). Lo manual sigue valiendo hasta desconectar el
         // cargador. ZUI tarda un momento en decidir si es juego.
         main.removeCallbacks(bypassCheck)
@@ -598,6 +600,19 @@ class AutoModeService : AccessibilityService() {
             mode != null && mode != wanted(target) -> guide.show(wanted(target))
             // El control se está reconectando: se reintenta una vez.
             mode == null && retry -> main.postDelayed({ applyRule(target, retry = false) }, 2500)
+        }
+    }
+
+    /**
+     * Miniaturas sin tener que abrir el panel: la app al frente se captura sola (solo su ventana, Android 14+) a los 5 s
+     * de llegar y cada minuto. Solo las que salen en recientes (no launchers ni esta app) y con la pantalla encendida.
+     */
+    private val thumbTick: Runnable = object : Runnable {
+        override fun run() {
+            val pkg = lastPackage ?: return
+            val screenOn = getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
+            if (screenOn && !panel.isOpen && pkg in RecentApps.list(this@AutoModeService)) panel.captureThumb()
+            main.postDelayed(this, 60_000)
         }
     }
 

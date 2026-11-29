@@ -39,27 +39,76 @@ internal fun SwitcherStrip(ui: PanelUi, onPick: (Int) -> Unit, onOutside: () -> 
     val appear = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, tween(180)) }
     val list = rememberLazyListState()
+    val appsList = rememberLazyListState()
+    // Arriba las abiertas (tarjetas grandes) y abajo todas las apps (íconos), cada fila con su propio desplazamiento.
+    val recent = ui.items.indices.filter { ui.items[it].section == PanelRow.RECENT }
+    val apps = ui.items.indices.filter { ui.items[it].section != PanelRow.RECENT }
     // La elegida siempre a la vista, con un poco de lo que sigue a cada lado.
-    LaunchedEffect(ui.sel) { runCatching { list.animateScrollToItem((ui.sel - 1).coerceAtLeast(0)) } }
+    LaunchedEffect(ui.sel) {
+        recent.indexOf(ui.sel).takeIf { it >= 0 }?.let { runCatching { list.animateScrollToItem((it - 1).coerceAtLeast(0)) } }
+        apps.indexOf(ui.sel).takeIf { it >= 0 }?.let { runCatching { appsList.animateScrollToItem((it - 3).coerceAtLeast(0)) } }
+    }
     val screenW = LocalConfiguration.current.screenWidthDp
-    val cardW = (screenW * 0.26f).coerceIn(240f, 380f).dp
+    val cardW = (screenW * 0.24f).coerceIn(220f, 360f).dp
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }
         .background(Color.Black.copy(alpha = 0.62f))
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onOutside() },
         contentAlignment = Alignment.Center) {
         Column(Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - appear.value) * 40f },
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(ui.title, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Spacer(Modifier.height(26.dp))
-            LazyRow(state = list, modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 64.dp, vertical = 24.dp),
+            // Sin título: las tarjetas ya dicen qué es.
+            if (recent.isEmpty()) Text(tr("No hay otras apps abiertas", "No other apps open"), fontSize = 18.sp,
+                color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(vertical = 24.dp))
+            else LazyRow(state = list, modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 64.dp, vertical = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically) {
-                itemsIndexed(ui.items) { i, item -> SwitcherCard(item, i == ui.sel, cardW) { onPick(i) } }
+                itemsIndexed(recent) { _, i -> SwitcherCard(ui.items[i], i == ui.sel, cardW) { onPick(i) } }
             }
-            Spacer(Modifier.height(18.dp))
+            if (apps.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(tr("Abrir otra app", "Open another app"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    color = Color.White.copy(alpha = 0.7f))
+                LazyRow(state = appsList, modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 64.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    itemsIndexed(apps) { _, i -> SwitcherApp(ui.items[i], i == ui.sel) { onPick(i) } }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            // La memoria: verde si sobra, naranja si está justa, rojo si abrir otra app va a cerrar una en suspensión.
+            ui.memNote?.let { note ->
+                val col = when (ui.memLevel) { Memory.Level.OK -> Color(0xFF4CC38A); Memory.Level.LOW -> Color(0xFFF0A445); Memory.Level.CRITICAL -> Color(0xFFFF6B6B) }
+                Row(Modifier.clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(col))
+                    Spacer(Modifier.width(10.dp))
+                    Text(note, fontSize = 14.sp, color = if (ui.memLevel == Memory.Level.OK) Color.White.copy(alpha = 0.8f) else col,
+                        fontWeight = if (ui.memLevel == Memory.Level.OK) FontWeight.Normal else FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             Text(ui.footer.orEmpty(), fontSize = 15.sp, color = Color.White.copy(alpha = 0.75f))
         }
+    }
+}
+
+/** Una app para abrir (fila de abajo): su ícono y su nombre; la elegida crece y lleva el borde del acento. */
+@Composable
+private fun SwitcherApp(item: PanelItem, selected: Boolean, onClick: () -> Unit) {
+    val accent = PANEL_ACCENT
+    val scale by animateFloatAsState(if (selected) 1.12f else 1f, spring(dampingRatio = 0.65f, stiffness = 500f), label = "app")
+    val shape = RoundedCornerShape(20.dp)
+    Column(Modifier.width(96.dp).graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (selected) 1f else 0.75f }
+        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(76.dp).clip(shape).background(Color.White.copy(alpha = if (selected) 0.18f else 0.08f))
+            .border(3.dp, if (selected) accent else Color.Transparent, shape), contentAlignment = Alignment.Center) {
+            item.appIcon?.let { Image(it, null, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp))) }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(item.label, fontSize = 12.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
     }
 }
 
@@ -77,6 +126,19 @@ private fun SwitcherCard(item: PanelItem, selected: Boolean, width: androidx.com
             contentAlignment = Alignment.Center) {
             if (item.thumb != null) Image(item.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else item.appIcon?.let { Image(it, null, Modifier.size(96.dp).clip(RoundedCornerShape(24.dp))) }
+            // A punto de cerrarse: la imagen se tiñe de rojo y la pregunta va encima (no en letra chica abajo).
+            androidx.compose.animation.AnimatedVisibility(item.danger, Modifier.matchParentSize(),
+                enter = androidx.compose.animation.fadeIn(tween(140)), exit = androidx.compose.animation.fadeOut(tween(140))) {
+                Box(Modifier.fillMaxSize().background(Color(0xD9B4232A)), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(tr("¿Cerrar ${item.label}?", "Close ${item.label}?"), fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                            color = Color.White, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 16.dp))
+                        Spacer(Modifier.height(6.dp))
+                        Text(tr("Pulsa X otra vez para cerrarla", "Press X again to close it"), fontSize = 14.sp, color = Color.White.copy(alpha = 0.9f))
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -85,9 +147,8 @@ private fun SwitcherCard(item: PanelItem, selected: Boolean, width: androidx.com
             }
             Column(Modifier.weight(1f)) {
                 Text(item.label, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                item.sub?.let {
-                    Text(it, fontSize = 14.sp, color = if (item.danger) Color(0xFFFF8A8E) else Color.White.copy(alpha = 0.7f), maxLines = 1)
-                }
+                // Hace cuánto se dejó (la pregunta de cerrar va sobre la imagen).
+                item.sub?.takeIf { !item.danger }?.let { Text(it, fontSize = 14.sp, color = Color.White.copy(alpha = 0.7f), maxLines = 1) }
             }
         }
     }

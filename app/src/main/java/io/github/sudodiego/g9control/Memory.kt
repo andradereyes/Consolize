@@ -43,6 +43,38 @@ object Memory {
 
     fun gb(bytes: Long) = "%.1f GB".format(bytes / 1_073_741_824.0)
 
+    /**
+     * Qué tan cerca está Android de cerrar apps en suspensión. Lo decide lmkd (Android 10+) con la presión de memoria:
+     * cuando falta, cierra primero los procesos "en caché" (las apps en suspensión), la más antigua primero; la app que
+     * se acaba de dejar queda un rato protegida como "anterior". La swap comprimida (zram) estira la RAM, pero con poca
+     * swap libre lmkd cierra antes. Se mira la memoria disponible y la swap libre de /proc/meminfo (sin permisos).
+     * Medido en la Y700 (12 GB): ~3 GB disponibles con un emulador, Firefox y Discord abiertos; los cierres registrados
+     * fueron todos de apps en caché.
+     */
+    enum class Level { OK, LOW, CRITICAL }
+    data class Pressure(val availBytes: Long, val totalBytes: Long, val swapFree: Float?, val level: Level)
+
+    fun pressure(): Pressure {
+        val kb = runCatching {
+            java.io.File("/proc/meminfo").readLines().associate { l ->
+                l.substringBefore(':').trim() to (l.substringAfter(':').trim().substringBefore(' ').toLongOrNull() ?: 0L)
+            }
+        }.getOrDefault(emptyMap())
+        val avail = (kb["MemAvailable"] ?: 0L) * 1024
+        val total = (kb["MemTotal"] ?: 0L) * 1024
+        val swapTotal = kb["SwapTotal"] ?: 0L
+        val swapFree = if (swapTotal > 0) (kb["SwapFree"] ?: 0L).toFloat() / swapTotal else null
+        val gbAvail = avail / 1_073_741_824.0
+        // Umbrales: con menos de 1 GB disponible (o casi sin swap) lmkd ya está cerrando apps en caché; entre 1 y 2 GB,
+        // abrir algo pesado (un navegador, otro emulador) suele bastar para que cierre la más antigua.
+        val level = when {
+            gbAvail < 1.0 || (swapFree != null && swapFree < 0.15f) -> Level.CRITICAL
+            gbAvail < 2.0 || (swapFree != null && swapFree < 0.30f) -> Level.LOW
+            else -> Level.OK
+        }
+        return Pressure(avail, total, swapFree, level)
+    }
+
     data class App(val pkg: String, val label: String, val icon: android.graphics.drawable.Drawable?)
 
     /**

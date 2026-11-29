@@ -275,6 +275,9 @@ internal class PanelUi {
     var sub by mutableStateOf(false)
     /** Recientes: cuáles se ven de cuántas ("1–2 de 5"), null si caben todas; [page] pasa a las siguientes (±1). */
     var recentInfo by mutableStateOf<String?>(null)
+    /** Selector de apps: cómo está la memoria (texto y nivel) para avisar antes de que Android cierre una en suspensión. */
+    var memNote by mutableStateOf<String?>(null)
+    var memLevel by mutableStateOf(Memory.Level.OK)
     var page: ((Int) -> Unit)? = null
 }
 
