@@ -306,9 +306,10 @@ object AutoRules {
     fun setComboAction(ctx: Context, c: GuideCombo, v: ComboAction) = sp(ctx).edit().putString("combo_action_${c.name}", v.name).apply()
 
     /** Qué puede hacer el botón guía al tocarlo, tocarlo dos veces o mantenerlo. La clave se guarda. */
-    enum class GuideAction { NONE, BACK, HOME, RECENTS, PANEL, SHOT, NOTIFICATIONS, QUICK_SETTINGS;
+    enum class GuideAction { NONE, BACK, HOME, RECENTS, PANEL, SHOT, NOTIFICATIONS, QUICK_SETTINGS, SWITCH;
         val label get() = when (this) {
-            NONE -> tr("Nada", "Nothing"); BACK -> tr("Atrás", "Back"); HOME -> tr("Inicio", "Home"); RECENTS -> tr("Recientes", "Recents")
+            NONE -> tr("Nada", "Nothing"); BACK -> tr("Atrás", "Back"); HOME -> tr("Inicio", "Home"); RECENTS -> tr("Recientes de Android", "Android recents")
+            SWITCH -> tr("Cambiar de app", "Switch app")
             PANEL -> tr("Panel de juego", "Game panel"); SHOT -> tr("Captura", "Screenshot")
             NOTIFICATIONS -> tr("Notificaciones", "Notifications"); QUICK_SETTINGS -> tr("Ajustes rápidos", "Quick settings")
         }
@@ -317,15 +318,15 @@ object AutoRules {
         val label get() = when (this) { TAP -> tr("Tocar", "Tap"); DOUBLE -> tr("Tocar dos veces", "Double tap"); HOLD -> tr("Mantener", "Hold") }
     }
     /**
-     * Por defecto tocar = Atrás, dos veces = nada (así tocar no espera a ver si viene otro) y mantener = panel. Si antes
-     * se había apagado "Tocar: Atrás" o "Mantener: panel", queda en Nada.
+     * Por defecto tocar = Atrás, dos veces = cambiar de app (el selector de recientes; tocar espera un momento a ver si
+     * viene el segundo) y mantener = panel. Si antes se había apagado "Tocar: Atrás" o "Mantener: panel", queda en Nada.
      */
     fun guideAction(ctx: Context, p: GuidePress): GuideAction = runCatching { GuideAction.valueOf(sp(ctx).getString("guide_action_${p.name.lowercase()}", null)!!) }
         .getOrElse {
             when (p) {
                 GuidePress.TAP -> if (guide(ctx, Guide.TAP_BACK)) GuideAction.BACK else GuideAction.NONE
                 GuidePress.HOLD -> if (guide(ctx, Guide.HOLD_PANEL)) GuideAction.PANEL else GuideAction.NONE
-                GuidePress.DOUBLE -> GuideAction.NONE
+                GuidePress.DOUBLE -> GuideAction.SWITCH
             }
         }
     fun setGuideAction(ctx: Context, p: GuidePress, v: GuideAction) = sp(ctx).edit().putString("guide_action_${p.name.lowercase()}", v.name).apply()

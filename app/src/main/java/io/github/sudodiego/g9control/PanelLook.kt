@@ -600,7 +600,8 @@ private fun PanelFooter(ui: PanelUi, modifier: Modifier) {
     Text(
         ui.items.getOrNull(ui.sel)?.takeIf { ui.editing }?.hint
             ?: ui.items.getOrNull(ui.sel)?.takeIf { !ui.sub }?.foot
-            ?: ui.items.getOrNull(ui.sel)?.takeIf { it.section == PanelRow.RECENT }?.let {
+            // En el selector de apps (encabezado corto) va lo suyo: X cierra, no Y.
+            ?: ui.items.getOrNull(ui.sel)?.takeIf { it.section == PanelRow.RECENT && !ui.sub }?.let {
                 tr("A volver · Y cerrar la app · B cerrar", "A resume · Y close the app · B close") }
             ?: ui.footer ?: if (ui.sub) tr("A elegir · B volver", "A select · B back")
             else tr("Stick o cruceta mover · A elegir · B cerrar", "Stick or D-pad move · A select · B close"),

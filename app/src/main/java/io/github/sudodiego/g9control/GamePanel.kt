@@ -160,7 +160,24 @@ class GamePanel(private val svc: AutoModeService) {
      * salga en ella), que se pone a pantalla completa y un poco oscura, como un juego en pausa; detrás del panel va la
      * misma, desenfocada. El juego sigue corriendo debajo (otra app no se puede pausar). Si no hay imagen, panel normal.
      */
+    /**
+     * Abierto como selector de apps (tocar dos veces la guía): solo las recientes, la última primero, para cambiar de una a
+     * otra como con Alt-Tab. A cambia, X la cierra (dos veces, para no cerrar un juego sin querer), B vuelve al juego.
+     */
+    var switcher = false
+        private set
+
+    /** El selector de apps; sin otras apps abiertas, solo lo avisa. */
+    fun showSwitcher() {
+        val others = RecentApps.list(svc).filter { it != svc.foregroundApp && it != RaProxy.PACKAGE && it != Shell.PACKAGE }
+        if (others.isEmpty()) { toast(tr("No hay otras apps abiertas", "No other apps open")); return }
+        switcher = true
+        changedAt = android.os.SystemClock.uptimeMillis()
+        showNow()   // sin "juego en pausa": tiene que abrir al instante
+    }
+
     fun show() {
+        switcher = false
         changedAt = android.os.SystemClock.uptimeMillis()
         if (!ThemeState.freezesGame || isOpen) return showNow()
         if (freezing) return
@@ -267,6 +284,12 @@ class GamePanel(private val svc: AutoModeService) {
         ui.sub = false; ui.footer = null
         ui.title = appLabel(svc.foregroundApp)
         ui.stats = Prefs.panelStats(svc)
+        if (switcher) {
+            // Encabezado corto (sin batería ni monitor) y qué hace cada botón.
+            ui.sub = true; ui.stats = false
+            ui.title = tr("Cambiar de app", "Switch app")
+            ui.footer = tr("A cambiar · X cerrar · B volver al juego", "A switch · X close · B back to the game")
+        }
         ui.mode = ModeSwitcher.detect()?.label
         val i = svc.registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         ui.battery = i?.let { it.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / it.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1) } ?: -1
@@ -673,7 +696,13 @@ class GamePanel(private val svc: AutoModeService) {
             }
             return true
         }
-        if (closeArmed != null && e.keyCode != KeyEvent.KEYCODE_BUTTON_Y) { closeArmed = null; main.removeCallbacks(disarm); refresh() }
+        val closeKey = if (switcher) KeyEvent.KEYCODE_BUTTON_X else KeyEvent.KEYCODE_BUTTON_Y
+        if (closeArmed != null && e.keyCode != closeKey) { closeArmed = null; main.removeCallbacks(disarm); refresh() }
+        // En el selector, X cierra la app elegida (como en las consolas); Y no hace nada.
+        if (switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_X || e.keyCode == KeyEvent.KEYCODE_BUTTON_Y)) {
+            if (e.keyCode == KeyEvent.KEYCODE_BUTTON_X && e.repeatCount == 0) item?.alt?.invoke()
+            return true
+        }
         // Sonidos de navegación del panel (si se pidieron también aquí).
         when (e.keyCode) {
             // La cruceta suena en moveGrid, solo si la selección cambió.
@@ -843,6 +872,8 @@ class GamePanel(private val svc: AutoModeService) {
             toast(tr("$name cerrada", "$name closed"), kind = NoteKind.OK)
         } else toast(tr("$name quitada de recientes", "$name removed from recents"), tr("Para cerrarla del todo hace falta Shizuku.", "Closing it fully needs Shizuku."))
         refresh()
+        // En el selector, sin más apps no queda nada que elegir.
+        if (switcher && ui.items.isEmpty()) hide()
     }
 
     /**
@@ -887,10 +918,15 @@ class GamePanel(private val svc: AutoModeService) {
             "${recentStart + 1}–${minOf(recentStart + COLUMNS, recents.size)} of ${recents.size}") else null
         recents.drop(recentStart).take(COLUMNS).forEach { pkg ->
             val armed = closeArmed == pkg
-            addTile(PanelTile.RECENTS, PanelItem(RecentApps.label(svc, pkg), Icons.Outlined.Layers, PanelRow.RECENT,
-                sub = if (armed) tr("¿Cerrar? Pulsa Y", "Close? Press Y") else tr("Volver", "Resume"),
-                danger = armed, appIcon = RecentApps.icon(svc, pkg), alt = { closeRecent(pkg) }) { hide(); RecentApps.open(svc, pkg) })
+            val item = PanelItem(RecentApps.label(svc, pkg), Icons.Outlined.Layers, PanelRow.RECENT,
+                sub = if (armed) (if (switcher) tr("¿Cerrar? Pulsa X", "Close? Press X") else tr("¿Cerrar? Pulsa Y", "Close? Press Y"))
+                    else tr("Volver", "Resume"),
+                danger = armed, appIcon = RecentApps.icon(svc, pkg), alt = { closeRecent(pkg) }) { hide(); RecentApps.open(svc, pkg) }
+            // En el selector salen siempre (aunque se hayan ocultado del panel).
+            if (switcher) add(item) else addTile(PanelTile.RECENTS, item)
         }
+        // El selector es solo eso: las recientes.
+        if (switcher) return@buildList
         // Arriba, brillo y volumen como barras (se arrastran con el dedo o se ajustan con A y ← →).
         // Cada barra con su botón al lado (brillo automático, silencio), que también se toca con el dedo.
         if (SystemLevels.canBrightness(svc)) {

@@ -54,6 +54,7 @@ private val AutoRules.GuideAction.icon: ImageVector get() = when (this) {
     AutoRules.GuideAction.HOME -> Icons.Outlined.Home; AutoRules.GuideAction.RECENTS -> Icons.Outlined.Layers
     AutoRules.GuideAction.PANEL -> Icons.Outlined.Dashboard; AutoRules.GuideAction.SHOT -> Icons.Outlined.Screenshot
     AutoRules.GuideAction.NOTIFICATIONS -> Icons.Outlined.Notifications; AutoRules.GuideAction.QUICK_SETTINGS -> Icons.Outlined.ToggleOn
+    AutoRules.GuideAction.SWITCH -> Icons.Outlined.SwapHoriz
 }
 private val AutoRules.ComboAction.icon: ImageVector get() = when (this) {
     AutoRules.ComboAction.SHOT -> Icons.Outlined.Screenshot; AutoRules.ComboAction.BACK_HOLD -> Icons.AutoMirrored.Outlined.ArrowBack

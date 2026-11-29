@@ -819,6 +819,7 @@ class AutoModeService : AccessibilityService() {
             AutoRules.GuideAction.NOTIFICATIONS -> { panel.hide(); performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS) }
             AutoRules.GuideAction.QUICK_SETTINGS -> { panel.hide(); performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS) }
             AutoRules.GuideAction.PANEL -> panel.show()
+            AutoRules.GuideAction.SWITCH -> panel.showSwitcher()
             AutoRules.GuideAction.SHOT -> { panel.hide(); panel.capture() }
         }
     }
