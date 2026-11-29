@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Consolize · menos texto (maqueta)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#1b1a1f;color:#ddd;font:14px/1.4 system-ui,sans-serif}
+.top{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:14px}
+.top button{background:#2a2930;color:#fff;border:0;border-radius:999px;padding:8px 16px;font:inherit;font-weight:600;cursor:pointer}
+.top button.on{background:#fff;color:#111}
+.wrap{width:100%;display:flex;justify-content:center;overflow:hidden}
+.tab{width:1200px;height:750px;flex:none;transform-origin:top center;border-radius:28px;overflow:hidden;position:relative;box-shadow:0 0 0 10px #000;
+  font-family:'Fredoka',system-ui,sans-serif;color:#2b2733;background:#EFEAE2}
+.screen{position:absolute;inset:0;display:none}.screen.on{display:block}
+.note{width:min(1100px,94vw);margin:18px auto 40px;color:#b9b6c0;line-height:1.7;font-size:15px}
+.note b{color:#fff}
+
+/* Comunes */
+.ink{color:#2b2733}
+.clock{position:absolute;top:26px;right:34px;display:flex;align-items:center;gap:14px;font-size:26px;font-weight:500}
+.batt{width:38px;height:20px;border:3px solid #2b2733;border-radius:6px;position:relative;padding:2px}
+.batt::after{content:"";position:absolute;right:-7px;top:4px;width:4px;height:7px;background:#2b2733;border-radius:0 2px 2px 0}
+.batt i{display:block;height:100%;width:72%;background:#2b2733;border-radius:2px}
+.focusname{position:absolute;left:0;right:0;text-align:center;font-size:30px;font-weight:600}
+.key{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#2b2733;color:#EFEAE2;font-size:16px;font-weight:600}
+.keys{position:absolute;bottom:30px;left:0;right:0;display:flex;justify-content:center;gap:34px;align-items:center;font-size:19px}
+.keys span{display:flex;gap:10px;align-items:center}
+
+/* INICIO: el estante */
+.shelf{position:absolute;left:90px;right:90px;top:170px;display:flex;gap:26px;align-items:flex-end}
+.cart{width:200px;height:250px;border-radius:26px;background:#fff;position:relative;overflow:hidden;transition:.2s}
+.cart .art{position:absolute;inset:0}
+.cart .icon{position:absolute;left:16px;bottom:16px;width:54px;height:54px;border-radius:16px;box-shadow:0 2px 0 #0002}
+.cart.sel{transform:translateY(-14px) scale(1.06);box-shadow:0 0 0 5px #EFEAE2,0 0 0 10px #2b2733}
+.slot{width:200px;height:250px;border-radius:26px;border:3px dashed #2b273333}
+.slot.last{border-color:#d9822b88}
+.plank{position:absolute;left:60px;right:60px;top:440px;height:14px;border-radius:7px;background:#2b273318}
+.a1{background:linear-gradient(160deg,#7ec8f0,#2f6fb3)} .a2{background:linear-gradient(160deg,#a7dd6a,#2f8f5e)} .a3{background:linear-gradient(160deg,#ffb35c,#e0513f)} .a4{background:linear-gradient(160deg,#c49bff,#6a46c9)}
+.i1{background:#2f6fb3} .i2{background:#2f8f5e} .i3{background:#e0513f} .i4{background:#6a46c9}
+.dock{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);display:flex;gap:18px;align-items:center}
+.dock .d{width:64px;height:64px;border-radius:22px;background:#fff;display:flex;align-items:center;justify-content:center}
+.dock .d.on{background:#2b2733}
+.dock svg{width:30px;height:30px}
+.pad{position:absolute;top:22px;left:34px;display:flex;align-items:center;gap:12px}
+.pad svg{width:58px;height:40px}
+.pad .lv{width:30px;height:8px;border-radius:4px;background:#2b273322;overflow:hidden}
+.pad .lv i{display:block;height:100%;width:80%;background:#2b2733}
+
+/* SELECTOR */
+.sw{position:absolute;inset:0;background:#EFEAE2}
+.sw .stage{position:absolute;left:0;right:0;top:110px;height:330px;display:flex;align-items:center;justify-content:center;gap:34px}
+.sw .c{width:300px;height:190px;border-radius:24px;position:relative;overflow:hidden;opacity:.5;transform:scale(.88)}
+.sw .c.big{width:500px;height:300px;opacity:1;transform:none;box-shadow:0 0 0 6px #EFEAE2,0 0 0 12px #2b2733}
+.sw .c .icon{position:absolute;left:18px;bottom:18px;width:60px;height:60px;border-radius:18px}
+.sw .c.closing::after{content:"";position:absolute;inset:0;background:#d63b3bcc}
+.sw .c.closing .x{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;z-index:1}
+.sw .c.closing .x svg{width:90px;height:90px}
+.sw .more{position:absolute;left:0;right:0;top:540px;display:flex;justify-content:center;gap:22px}
+.sw .more div{width:72px;height:72px;border-radius:24px}
+.sw .more .all{background:#fff;display:flex;align-items:center;justify-content:center;gap:5px}
+.sw .more .all i{width:9px;height:9px;border-radius:50%;background:#2b2733}
+.ramdots{position:absolute;top:34px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.ramdots i{width:18px;height:18px;border-radius:6px;background:#2b2733}
+.ramdots i.free{background:transparent;border:3px solid #2b273340}
+
+/* PANEL */
+.game{position:absolute;inset:0;background:linear-gradient(135deg,#7ec8f0,#2f6fb3 70%)}
+.pn{position:absolute;top:0;right:0;bottom:0;width:440px;background:#EFEAE2;border-radius:30px 0 0 30px;padding:34px 34px}
+.dial{display:flex;gap:22px;margin-top:70px}
+.dial .k{flex:1;height:150px;border-radius:28px;background:#fff;position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center;padding-bottom:18px}
+.dial .k .fill{position:absolute;left:0;right:0;bottom:0;background:#2b2733}
+.dial .k svg{position:relative;width:40px;height:40px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:30px}
+.t{aspect-ratio:1;border-radius:26px;background:#fff;display:flex;align-items:center;justify-content:center}
+.t.on{background:#2b2733}
+.t.sel{box-shadow:0 0 0 5px #EFEAE2,0 0 0 10px #f25c78}
+.t svg{width:34px;height:34px}
+.pn .focusname{position:static;text-align:left;font-size:28px;margin-top:34px}
+.pn .sub{display:flex;gap:10px;margin-top:10px;align-items:center;font-size:18px;color:#2b2733aa}
+</style>
+</head>
+<body>
+<div class="top">
+  <button data-sc="inicio" class="on">Inicio</button>
+  <button data-sc="selector">Selector de apps</button>
+  <button data-sc="cerrar">Cerrar una app</button>
+  <button data-sc="panel">Panel de juego</button>
+</div>
+
+<div class="wrap" id="wrap"><div class="tab" id="tab">
+
+<!-- INICIO -->
+<div class="screen on" id="inicio">
+  <div class="pad">
+    <svg viewBox="0 0 58 40" fill="none" stroke="#2b2733" stroke-width="3"><path d="M14 6h30c7 0 11 6 12 16 1 9-2 14-7 14-4 0-6-4-9-7H18c-3 3-5 7-9 7-5 0-8-5-7-14C3 12 7 6 14 6z"/><circle cx="19" cy="18" r="3"/><circle cx="40" cy="18" r="3"/></svg>
+    <div class="lv"><i></i></div>
+  </div>
+  <div class="clock"><div class="batt"><i></i></div>21:30</div>
+  <div class="shelf">
+    <div class="cart sel"><div class="art a1"></div><div class="icon i1"></div></div>
+    <div class="cart"><div class="art a2"></div><div class="icon i2"></div></div>
+    <div class="cart"><div class="art a3"></div><div class="icon i3"></div></div>
+    <div class="slot"></div>
+    <div class="slot last"></div>
+  </div>
+  <div class="plank"></div>
+  <div class="focusname" style="top:480px">Wind Waker HD</div>
+  <div class="dock">
+    <div class="d on"><svg viewBox="0 0 24 24" fill="none" stroke="#EFEAE2" stroke-width="2.2"><path d="M4 11l8-7 8 7v9H4z"/></svg></div>
+    <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></div>
+    <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><rect x="3" y="7" width="18" height="11" rx="5"/><path d="M8 10v5M5.5 12.5h5"/><circle cx="16" cy="11" r="1"/><circle cx="18" cy="14" r="1"/></svg></div>
+    <div class="d"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg></div>
+  </div>
+</div>
+
+<!-- SELECTOR -->
+<div class="screen" id="selector">
+  <div class="sw">
+    <div class="ramdots"><i></i><i></i><i></i><i class="free"></i><i class="free"></i></div>
+    <div class="clock"><div class="batt"><i></i></div>21:30</div>
+    <div class="stage">
+      <div class="c a4"><div class="icon i4"></div></div>
+      <div class="c big a1"><div class="icon i1"></div></div>
+      <div class="c a2"><div class="icon i2"></div></div>
+    </div>
+    <div class="focusname" style="top:470px">Wind Waker HD</div>
+    <div class="more"><div class="i3"></div><div class="i4"></div><div style="background:#ffb35c"></div><div style="background:#4aa3a2"></div><div class="all"><i></i><i></i><i></i></div></div>
+    <div class="keys"><span><b class="key">A</b>volver</span><span><b class="key">X</b>cerrar</span><span><b class="key">B</b>al juego</span></div>
+  </div>
+</div>
+
+<!-- CERRAR -->
+<div class="screen" id="cerrar">
+  <div class="sw">
+    <div class="ramdots"><i></i><i></i><i class="free"></i><i class="free"></i><i class="free"></i></div>
+    <div class="clock"><div class="batt"><i></i></div>21:30</div>
+    <div class="stage">
+      <div class="c a4"><div class="icon i4"></div></div>
+      <div class="c big a1 closing"><div class="icon i1"></div><div class="x"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></div></div>
+      <div class="c a2"><div class="icon i2"></div></div>
+    </div>
+    <div class="focusname" style="top:470px">¿Cerrar Wind Waker HD?</div>
+    <div class="keys"><span><b class="key" style="background:#d63b3b">X</b>cerrar</span><span><b class="key">B</b>no</span></div>
+  </div>
+</div>
+
+<!-- PANEL -->
+<div class="screen" id="panel">
+  <div class="game"></div>
+  <div class="pn">
+    <div class="clock" style="right:34px;top:30px"><div class="batt"><i></i></div>21:30</div>
+    <div class="dial">
+      <div class="k"><div class="fill" style="height:60%"></div><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></div>
+      <div class="k"><div class="fill" style="height:40%"></div><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 010 6"/></svg></div>
+    </div>
+    <div class="grid">
+      <div class="t sel"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><rect x="3" y="6" width="18" height="13" rx="3"/><circle cx="12" cy="12.5" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></div>
+      <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="#d63b3b" stroke="none"/></svg></div>
+      <div class="t on"><svg viewBox="0 0 24 24" fill="none" stroke="#EFEAE2" stroke-width="2.2"><path d="M4 16a8 8 0 0116 0"/><path d="M12 16l4-5"/></svg></div>
+      <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+      <div class="t on"><svg viewBox="0 0 24 24" fill="none" stroke="#EFEAE2" stroke-width="2.2"><path d="M3 9a13 13 0 0118 0M6 12.5a8 8 0 0112 0M9 16a3.5 3.5 0 016 0"/><circle cx="12" cy="19" r="1" fill="#EFEAE2"/></svg></div>
+      <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></svg></div>
+      <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M15 21l4-4"/></svg></div>
+      <div class="t"><svg viewBox="0 0 24 24" fill="none" stroke="#2b2733" stroke-width="2.2"><path d="M12 3a9 9 0 109 9 7 7 0 01-9-9z"/></svg></div>
+    </div>
+    <div class="focusname">Captura</div>
+    <div class="sub"><b class="key" style="width:28px;height:28px;font-size:13px">A</b> sacar ahora</div>
+  </div>
+</div>
+
+</div></div>
+
+<div class="note" id="note"></div>
+
+<script>
+const notes={
+ inicio:'<b>Inicio sin números sueltos.</b> Arriba a la izquierda el control dibujado con su carga; a la derecha la pila y la hora. Al centro, el estante: cada app en suspensión es un cartucho con su imagen; las ranuras vacías son la memoria que queda (la naranja, la última antes de que Android empiece a cerrar). El único texto es el nombre de lo elegido. El dock son tres íconos.',
+ selector:'<b>Selector de apps.</b> Arriba, la memoria como cinco cuadritos (llenos = apps abiertas, vacíos = lugar libre), sin frase. La carátula grande al centro, el nombre una sola vez debajo, las otras apps como íconos de colores y los botones abajo con una palabra cada uno.',
+ cerrar:'<b>Cerrar una app.</b> La carátula se pone roja con una X grande y la pregunta reemplaza al nombre. Al cerrarla, un cuadrito de memoria se vacía: se ve que se liberó lugar.',
+ panel:'<b>Panel de juego.</b> Brillo y volumen son dos perillas que se llenan desde abajo (sin "60 %"). Los mosaicos son solo íconos: encendido = relleno oscuro, apagado = blanco. Nada de "Grabar · Guía + LT" ni "WiFi · Casa": el nombre del elegido aparece abajo, grande, una vez, con lo que hace A.'
+};
+const tab=document.getElementById('tab');
+function setScreen(s){document.querySelectorAll('.screen').forEach(e=>e.classList.toggle('on',e.id===s));document.querySelectorAll('[data-sc]').forEach(b=>b.classList.toggle('on',b.dataset.sc===s));document.getElementById('note').innerHTML=notes[s]}
+document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>setScreen(b.dataset.sc));
+setScreen('inicio');
+function fit(){const k=Math.min(1,(window.innerWidth*0.96)/1220);tab.style.transform='scale('+k+')';document.getElementById('wrap').style.height=(760*k+10)+'px'}
+window.addEventListener('resize',fit);fit();
+</script>
+</body>
+</html>
