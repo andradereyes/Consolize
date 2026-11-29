@@ -103,7 +103,59 @@ def packs():
         'open':   (fade(tone(0.42, [(0, 587), (0.07, 880)], 0.09, pure, attack=0.012), 140), -12),
         'exit':   (fade(tone(0.42, [(0, 880), (0.07, 587)], 0.09, pure, attack=0.012), 140), -12),
     }
+    # Aire: clics cortos y cristalinos con un poco de sala (estilo de las interfaces de PC para la tele, tipo Big Picture).
+    glass = ((1, 1.0), (2.01, 0.35), (3.02, 0.12))
+    P['aire'] = {
+        'move':   (room(fade(mix(band_noise(0.03, 3200, 0.006, 11), tone(0.03, [(0, 2350)], 0.006, ((1, 1.0),), attack=0.0008)), 15), 0.12), -18),
+        'select': (room(fade(tone(0.16, [(0, 1318), (0.035, 1976)], 0.03, glass, attack=0.001), 60), 0.22), -13),
+        'back':   (room(fade(tone(0.16, [(0, 1480), (0.035, 988)], 0.03, glass, attack=0.001), 60), 0.22), -14),
+        'tab':    (room(fade(mix(sweep_noise(0.14, 900, 4200, 0.05, 5), tone(0.14, [(0.02, 1760)], 0.02, glass, attack=0.002)), 50), 0.18), -16),
+        'open':   (room(fade(tone(0.5, [(0, 1175), (0.06, 1568), (0.12, 2349)], 0.08, glass, attack=0.003), 160), 0.3), -13),
+        'exit':   (room(fade(tone(0.5, [(0, 2349), (0.06, 1568), (0.12, 1175)], 0.08, glass, attack=0.003), 160), 0.3), -13),
+    }
+    # Pop: golpecitos graves y redondos que bajan de tono, sin brillo (estilo de los menús de consola de sala, tipo Xbox).
+    pop = ((1, 1.0), (2, 0.18))
+    P['pop'] = {
+        'move':   (fade(tone(0.05, [(0, 330)], 0.012, pop, glide=-0.35, attack=0.0015), 20), -14),
+        'select': (fade(mix(tone(0.14, [(0, 523)], 0.035, pop, glide=-0.3, attack=0.002), tone(0.14, [(0.03, 784)], 0.03, pop, glide=-0.2, attack=0.002)), 60), -10),
+        'back':   (fade(tone(0.14, [(0, 440)], 0.035, pop, glide=-0.45, attack=0.002), 60), -11),
+        'tab':    (fade(mix(tone(0.1, [(0, 392)], 0.02, pop, glide=-0.3, attack=0.0015), tone(0.1, [(0.045, 392)], 0.02, pop, glide=-0.3, attack=0.0015)), 40), -13),
+        'open':   (fade(tone(0.38, [(0, 392), (0.07, 523), (0.14, 659)], 0.06, pop, glide=-0.1, attack=0.004), 120), -10),
+        'exit':   (fade(tone(0.38, [(0, 659), (0.07, 523), (0.14, 392)], 0.06, pop, glide=-0.15, attack=0.004), 120), -10),
+    }
     return P
+
+def band_noise(dur, center, decay, seed):
+    """Ruido filtrado alrededor de [center] Hz (dos polos): un clic con color, no un siseo."""
+    random.seed(seed); n = int(dur * SR); e = env(n, 0.0005, decay)
+    r = 0.97; w = 2 * math.pi * center / SR; a1 = -2 * r * math.cos(w); a2 = r * r
+    y1 = y2 = 0.0; out = []
+    for i in range(n):
+        x = random.uniform(-1, 1)
+        y = x - a1 * y1 - a2 * y2
+        y2, y1 = y1, y
+        out.append(y * e[i] * 0.08)
+    return out
+
+def sweep_noise(dur, f0, f1, decay, seed):
+    """Soplo de aire que sube de [f0] a [f1] Hz (cambiar de sección)."""
+    random.seed(seed); n = int(dur * SR); e = env(n, 0.01, decay); y1 = y2 = 0.0; out = []
+    for i in range(n):
+        f = f0 + (f1 - f0) * i / n
+        r = 0.95; w = 2 * math.pi * f / SR; a1 = -2 * r * math.cos(w); a2 = r * r
+        y = random.uniform(-1, 1) - a1 * y1 - a2 * y2
+        y2, y1 = y1, y
+        out.append(y * e[i] * 0.1)
+    return out
+
+def room(buf, amount):
+    """Un poco de sala: ecos cortos que se apagan (tres retardos), con cola extra al final."""
+    tail = int(0.12 * SR); out = buf + [0.0] * tail
+    for ms, g in ((23, 0.5), (37, 0.35), (53, 0.25)):
+        d = int(ms / 1000 * SR)
+        for i in range(d, len(out)):
+            out[i] += out[i - d] * g * amount
+    return fade(out, 90)
 
 if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else '.'

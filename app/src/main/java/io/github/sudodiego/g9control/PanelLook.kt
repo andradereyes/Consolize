@@ -278,6 +278,10 @@ internal class PanelUi {
     /** Selector de apps: cómo está la memoria (texto y nivel) para avisar antes de que Android cierre una en suspensión. */
     var memNote by mutableStateOf<String?>(null)
     var memLevel by mutableStateOf(Memory.Level.OK)
+    /** Cuánta memoria está en uso (0 a 1), para la barra del selector. */
+    var memUsed by mutableStateOf(0f)
+    /** Selector de apps mostrando la cuadrícula de todas las apps. */
+    var allApps by mutableStateOf(false)
     var page: ((Int) -> Unit)? = null
 }
 
@@ -602,17 +606,16 @@ private fun PanelGrid(ui: PanelUi, fixed: Boolean, modifier: Modifier, onPick: (
 /** La línea de abajo: qué hace cada botón ahora (o lo propio del submenú). */
 @Composable
 private fun PanelFooter(ui: PanelUi, modifier: Modifier) {
-    Text(
+    // Los botones dibujados (como la barra de abajo de la app), no escritos: "A elegir · B cerrar" → insignias A y B.
+    ButtonHints(
         ui.items.getOrNull(ui.sel)?.takeIf { ui.editing }?.hint
             ?: ui.items.getOrNull(ui.sel)?.takeIf { !ui.sub }?.foot
             // En el selector de apps (encabezado corto) va lo suyo: X cierra, no Y.
             ?: ui.items.getOrNull(ui.sel)?.takeIf { it.section == PanelRow.RECENT && !ui.sub }?.let {
-                tr("A volver · Y cerrar la app · B cerrar", "A resume · Y close the app · B close") }
+                tr("A volver · Y cerrar · B salir", "A resume · Y close · B exit") }
             ?: ui.footer ?: if (ui.sub) tr("A elegir · B volver", "A select · B back")
-            else tr("Stick o cruceta mover · A elegir · B cerrar", "Stick or D-pad move · A select · B close"),
-        color = PANEL_MUTED, fontSize = 12.sp, style = LABEL_STYLE, modifier = modifier,
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center
-    )
+            else tr("A elegir · B cerrar", "A select · B close"),
+        PANEL_FG, modifier, fontSize = 12)
 }
 
 /**

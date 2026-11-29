@@ -65,15 +65,22 @@ object Memory {
         val swapTotal = kb["SwapTotal"] ?: 0L
         val swapFree = if (swapTotal > 0) (kb["SwapFree"] ?: 0L).toFloat() / swapTotal else null
         val gbAvail = avail / 1_073_741_824.0
-        // Umbrales: con menos de 1 GB disponible (o casi sin swap) lmkd ya está cerrando apps en caché; entre 1 y 2 GB,
-        // abrir algo pesado (un navegador, otro emulador) suele bastar para que cierre la más antigua.
+        // Umbrales: bajo ~0,8 GB disponibles (o casi sin swap) lmkd ya está cerrando apps en caché; entre 0,8 y 1,5 GB,
+        // abrir algo pesado (un navegador, otro emulador) suele bastar para que cierre la más antigua. Con 2 GB todavía
+        // no (antes el límite estaba justo en 2 GB y el aviso iba y venía). Para mejorar hace falta pasar el límite con
+        // 0,3 GB de margen: así no salta de un estado a otro por unos pocos MB.
+        fun worse(gb: Double, swap: Float?, limitGb: Double, limitSwap: Float, margin: Double) =
+            gb < limitGb + margin || (swap != null && swap < limitSwap + (margin / 10).toFloat())
+        val m = 0.3
         val level = when {
-            gbAvail < 1.0 || (swapFree != null && swapFree < 0.15f) -> Level.CRITICAL
-            gbAvail < 2.0 || (swapFree != null && swapFree < 0.30f) -> Level.LOW
+            worse(gbAvail, swapFree, 0.8, 0.12f, if (lastLevel == Level.CRITICAL) m else 0.0) -> Level.CRITICAL
+            worse(gbAvail, swapFree, 1.5, 0.25f, if (lastLevel != Level.OK) m else 0.0) -> Level.LOW
             else -> Level.OK
         }
+        lastLevel = level
         return Pressure(avail, total, swapFree, level)
     }
+    private var lastLevel = Level.OK
 
     data class App(val pkg: String, val label: String, val icon: android.graphics.drawable.Drawable?)
 

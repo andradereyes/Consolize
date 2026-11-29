@@ -23,12 +23,17 @@ import androidx.compose.runtime.setValue
 enum class NavPack {
     // Suave (tranquilos, como las interfaces de consola de hoy) va primero y es el de por defecto; Madera es el clásico de
     // Consolize y los de siempre quedan como "Original". Los nombres guardados no cambian.
-    SOFT, WOOD, BUBBLE, CLASSIC;
+    // Aire (clics cristalinos con sala) y Pop (golpecitos graves y redondos), al estilo de las interfaces de consola de
+    // sala y de PC para la tele; Aire es el de por defecto.
+    AIR, POP, SOFT, WOOD, BUBBLE, CLASSIC;
     val label get() = when (this) {
+        AIR -> tr("Aire", "Air"); POP -> "Pop"
         SOFT -> tr("Suave", "Soft"); CLASSIC -> tr("Original", "Original"); BUBBLE -> tr("Burbuja", "Bubble"); WOOD -> tr("Clásico", "Classic")
     }
     /** Mover, elegir, volver, sección, abrir el panel y salir. */
     val raw: List<Int> get() = when (this) {
+        AIR -> listOf(R.raw.nav_aire_move, R.raw.nav_aire_select, R.raw.nav_aire_back, R.raw.nav_aire_tab, R.raw.nav_aire_open, R.raw.nav_aire_exit)
+        POP -> listOf(R.raw.nav_pop_move, R.raw.nav_pop_select, R.raw.nav_pop_back, R.raw.nav_pop_tab, R.raw.nav_pop_open, R.raw.nav_pop_exit)
         SOFT -> listOf(R.raw.nav_suave_move, R.raw.nav_suave_select, R.raw.nav_suave_back, R.raw.nav_suave_tab, R.raw.nav_suave_open, R.raw.nav_suave_exit)
         CLASSIC -> listOf(R.raw.nav_move, R.raw.nav_select, R.raw.nav_back, R.raw.nav_tab, R.raw.nav_open, R.raw.nav_exit)
         BUBBLE -> listOf(R.raw.nav_burbuja_move, R.raw.nav_burbuja_select, R.raw.nav_burbuja_back, R.raw.nav_burbuja_tab, R.raw.nav_burbuja_open, R.raw.nav_burbuja_exit)
