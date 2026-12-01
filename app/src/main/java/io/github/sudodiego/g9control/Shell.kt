@@ -98,6 +98,16 @@ object Shell {
     // ¿Volvió a estar corriendo una app detenida? (si no está corriendo, pidof sale con 1 y run da null).
     fun pidof(pkg: String) = "pidof -s $pkg"
     private val PIDOF = Regex("pidof -s [A-Za-z0-9_.]+")
+    // Hace cuánto corre un proceso ([[dd-]hh:]mm:ss): para saber si un juego recién se abrió o se volvió a él.
+    fun elapsed(pid: String) = "ps -o ETIME -p $pid"
+    private val ELAPSED = Regex("ps -o ETIME -p \\d+")
+    /** Segundos de un ETIME de ps ("1-02:03:04", "03:04"); null si no se entiende. */
+    fun parseElapsed(out: String?): Long? {
+        val t = out?.lines()?.map { it.trim() }?.lastOrNull { it.isNotEmpty() && it[0].isDigit() } ?: return null
+        val days = if ('-' in t) t.substringBefore('-').toLongOrNull() ?: return null else 0L
+        val parts = t.substringAfter('-').split(':').map { it.toLongOrNull() ?: return null }
+        return days * 86400 + parts.fold(0L) { acc, p -> acc * 60 + p }
+    }
 
     // Proporción por juego (ver GameAspect): el valor de cada app y la lista de apps (clave privada de System).
     fun wideSet(key: String, value: String) = if (value.isEmpty()) "settings delete global $key" else "settings put global $key $value"
@@ -112,7 +122,7 @@ object Shell {
 
     private fun allowed(cmd: String) =
         cmd in setOf(GA_GET, GA_SHOW, GA_HIDE, GA_LOG, BYPASS_GET, BYPASS_ON, BYPASS_OFF, LIMIT_GET, LIMIT_LEVEL, BACK_LONG, SF_LIST,
-            WIFI_ON, WIFI_OFF, BT_ON, BT_OFF, PLANE_ON, PLANE_OFF, PROCESSES, MEDIA_PROJ, TOP, RA_PROXY, RA_CFG, RA64_CFG, DOLPHIN_RA) || TOUCH.matches(cmd) || STOP_APP.matches(cmd) || PIDOF.matches(cmd) || WM_SIZE.matches(cmd) || SF_LATENCY.matches(cmd) || REFRESH.matches(cmd) || WIDE_SET.matches(cmd) || WIDE_LIST.matches(cmd) || ROTATION.matches(cmd) || cmd == INPUT_LIST ||
+            WIFI_ON, WIFI_OFF, BT_ON, BT_OFF, PLANE_ON, PLANE_OFF, PROCESSES, MEDIA_PROJ, TOP, RA_PROXY, RA_CFG, RA64_CFG, DOLPHIN_RA) || TOUCH.matches(cmd) || STOP_APP.matches(cmd) || PIDOF.matches(cmd) || ELAPSED.matches(cmd) || WM_SIZE.matches(cmd) || SF_LATENCY.matches(cmd) || REFRESH.matches(cmd) || WIDE_SET.matches(cmd) || WIDE_LIST.matches(cmd) || ROTATION.matches(cmd) || cmd == INPUT_LIST ||
             (app != null && cmd.startsWith(screenCmd("")) && SCREEN.matches(cmd.removePrefix(screenCmd(""))))
 
     /** Para Ajustes (Compose lo vuelve a leer al cambiar). */

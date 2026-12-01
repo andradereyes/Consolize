@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -48,7 +49,11 @@ private val SW_BAD = Color(0xFFFF6B6B)
 @Composable
 internal fun SwitcherStrip(ui: PanelUi, onPick: (Int) -> Unit, onOutside: () -> Unit) {
     val appear = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, tween(180)) }
+    // La entrada empieza cuando la ventana ya se dibujó (antes a veces corría mientras se armaba y no se veía).
+    LaunchedEffect(Unit) {
+        withFrameNanos { }; withFrameNanos { }
+        appear.animateTo(1f, tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
     val recent = ui.items.indices.filter { ui.items[it].section == PanelRow.RECENT }
     val apps = ui.items.indices.filter { ui.items[it].section != PanelRow.RECENT }
     // La tarjeta del centro: la elegida o, si se está en la fila de abajo, la última abierta que se eligió.
@@ -115,12 +120,19 @@ private fun ShelfRow(ui: PanelUi, recent: List<Int>, onPick: (Int) -> Unit) {
     val pos = recent.indexOf(ui.sel)
     LaunchedEffect(pos) {
         if (pos < 0) return@LaunchedEffect
-        val info = row.layoutInfo
-        val vis = info.visibleItemsInfo
-        val full = vis.filter { it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset }.map { it.index }
-        if (pos !in full) runCatching {
-            if (pos < (full.firstOrNull() ?: 0)) row.animateScrollToItem(pos)
-            else row.animateScrollToItem((pos - (full.size - 1).coerceAtLeast(0)).coerceAtLeast(0))
+        runCatching {
+            // Si no está a la vista, primero se trae; después se corre justo lo que falta para que se vea entera
+            // (con el margen), así la última de la derecha queda completa con un solo paso.
+            if (row.layoutInfo.visibleItemsInfo.none { it.index == pos }) row.scrollToItem(pos)
+            val info = row.layoutInfo
+            val it = info.visibleItemsInfo.firstOrNull { v -> v.index == pos } ?: return@runCatching
+            val end = info.viewportEndOffset - info.afterContentPadding
+            val delta = when {
+                it.offset + it.size > end -> (it.offset + it.size - end).toFloat()
+                it.offset < 0 -> it.offset.toFloat()
+                else -> 0f
+            }
+            if (delta != 0f) row.animateScrollBy(delta, tween(200))
         }
     }
     androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), state = row,
@@ -132,6 +144,11 @@ private fun ShelfRow(ui: PanelUi, recent: List<Int>, onPick: (Int) -> Unit) {
             Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPick(i) }) {
                 Cartridge(it.thumb, it.appIcon, i == ui.sel, PANEL_ACCENT, height = 150.dp, closed = it.pkg in ui.closed, oldest = i == oldest,
                     danger = it.danger, favorite = it.active)
+                // La app en la que se está: una pastilla "Ahora" arriba a la izquierda.
+                if (it.sub == tr("Ahora", "Now")) Text(tr("Ahora", "Now"),
+                    Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(10.dp)).background(PANEL_ACCENT)
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF14203A))
             }
         }
     }

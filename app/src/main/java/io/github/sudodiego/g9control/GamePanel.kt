@@ -187,7 +187,11 @@ class GamePanel(private val svc: AutoModeService) {
         if (Shell.state == Shell.State.READY) scope.launch {
             // Primero lo que de verdad está en Recientes de Android, y después cuáles de esas ya no corren.
             RecentApps.refreshSystem(svc)
-            if (switcher && isOpen && !allApps) { val sel = ui.sel; ui.items = items(); ui.sel = sel.coerceIn(0, (ui.items.size - 1).coerceAtLeast(0)) }
+            if (switcher && isOpen && !allApps) {
+                val sel = ui.sel; val pkg = ui.items.getOrNull(sel)?.pkg
+                ui.items = items()
+                ui.sel = ui.items.indexOfFirst { pkg != null && it.pkg == pkg }.takeIf { it >= 0 } ?: sel.coerceIn(0, (ui.items.size - 1).coerceAtLeast(0))
+            }
             val pkgs = ui.items.mapNotNull { it.pkg }
             val dead = pkgs.filter { Shell.run(Shell.pidof(it)).isNullOrBlank() }.toSet()
             if (switcher && isOpen) ui.closed = dead
@@ -310,7 +314,11 @@ class GamePanel(private val svc: AutoModeService) {
             val shot = screenshotDisplay() ?: return@launch
             withContext(Dispatchers.IO) { AppThumbs.save(svc, pkg, shot) }
             // Con el selector abierto, la ficha de la app de ahora toma su imagen recién sacada.
-            if (switcher && isOpen && !allApps) { val sel = ui.sel; ui.items = items(); ui.sel = sel.coerceIn(0, (ui.items.size - 1).coerceAtLeast(0)) }
+            if (switcher && isOpen && !allApps) {
+                val sel = ui.sel; val pkg = ui.items.getOrNull(sel)?.pkg
+                ui.items = items()
+                ui.sel = ui.items.indexOfFirst { pkg != null && it.pkg == pkg }.takeIf { it >= 0 } ?: sel.coerceIn(0, (ui.items.size - 1).coerceAtLeast(0))
+            }
         }
     }
 
@@ -1796,8 +1804,16 @@ class GamePanel(private val svc: AutoModeService) {
      * "Shadow Rec al abrir un juego": lo enciende solo si todavía no está grabando (así solo hay que apagarlo).
      * No interrumpe si el panel está abierto o ya se está haciendo otra cosa sobre Game Assistant.
      */
-    fun autoShadow() {
+    fun autoShadow(pkg: String, seenBefore: Long) {
         scope.launch {
+            // Solo si el juego recién se abrió (no al volver a uno que ya estaba abierto, por ejemplo desde el
+            // selector): así se enciende mientras carga y no congela la imagen a mitad de partida.
+            val fresh = if (Shell.state == Shell.State.READY) {
+                val pid = Shell.run(Shell.pidof(pkg))?.trim()?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+                val secs = pid?.let { Shell.parseElapsed(Shell.run(Shell.elapsed(it))) }
+                secs != null && secs <= 40
+            } else seenBefore == 0L || System.currentTimeMillis() - seenBefore > 15 * 60_000
+            if (!fresh) { android.util.Log.i("G9Auto", "Shadow Rec automático: $pkg ya estaba abierto, no se toca"); return@launch }
             readShadow()
             if (isOpen || perfBusy || !ZuiGame.inGame(svc) || shadowOn()) return@launch
             android.util.Log.i("G9Auto", "Shadow Rec automático: encendiendo")
@@ -2162,7 +2178,8 @@ class GamePanel(private val svc: AutoModeService) {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.CENTER; windowAnimations = android.R.style.Animation_Toast }
+            // Sin la animación de la ventana: la entrada la hace solo Compose (las dos juntas a veces se veían mal).
+            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.CENTER; windowAnimations = 0 }
         runCatching { wm.addView(cv, lp) }.onSuccess { view = cv; owner = o; params = null }.onFailure { o.destroy() }
     }
 

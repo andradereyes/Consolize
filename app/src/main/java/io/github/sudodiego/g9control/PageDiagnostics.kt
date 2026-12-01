@@ -107,18 +107,10 @@ fun DiagnosticsPage(s: AppState, a: MainActivity) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(tr("Se ve en", "Shown in"), fontSize = 14.sp, modifier = Modifier.padding(end = 6.dp))
                             FilterChip(true, {}, { Text("App") }, enabled = false)
-                            val onPanel = ThemeState.imageOnPanel
-                            FilterChip(onPanel, {
-                                val v = !onPanel
-                                ThemeState.imageOnPanel = v; Prefs.setImageOnPanel(a, v)
-                                val uri = ThemeState.backgroundUri
-                                if (v && uri != null) {
-                                    ThemeState.panelUri = uri; ThemeState.panelBackground = PanelBackground.IMAGE
-                                    Prefs.setPanelUri(a, uri); Prefs.setPanelBackground(a, PanelBackground.IMAGE)
-                                } else if (!v && ThemeState.panelUri == uri) {
-                                    ThemeState.panelBackground = PanelBackground.GRADIENT; Prefs.setPanelBackground(a, PanelBackground.GRADIENT)
-                                }
-                            }, { Text(tr("Panel", "Panel")) })
+                            // El panel se elige en su propio fondo (Panel de juego → Fondo → Imagen: la de la app u otra);
+                            // aquí solo se ve si ya la usa.
+                            if (ThemeState.imageOnPanel && ThemeState.panelBackground == PanelBackground.IMAGE)
+                                FilterChip(true, {}, { Text(tr("Panel", "Panel")) }, enabled = false)
                             FilterChip(ThemeState.imageOnSwitcher, {
                                 val v = !ThemeState.imageOnSwitcher; ThemeState.imageOnSwitcher = v; Prefs.setImageOnSwitcher(a, v)
                             }, { Text(tr("Selector", "Switcher")) })
@@ -595,8 +587,17 @@ internal fun PanelLookPanel(a: MainActivity) {
         }
     }
     Panel(tr("Fondo", "Background")) {
+        fun usePanelImage(a: android.content.Context, uri: String, fromApp: Boolean) {
+            ThemeState.imageOnPanel = fromApp; Prefs.setImageOnPanel(a, fromApp)
+            ThemeState.panelUri = uri; ThemeState.panelBackground = PanelBackground.IMAGE
+            Prefs.setPanelUri(a, uri); Prefs.setPanelBackground(a, PanelBackground.IMAGE)
+        }
         ChoiceChips(PanelBackground.entries.map { it to it.label }, ThemeState.panelBackground) {
-            if (it == PanelBackground.IMAGE && ThemeState.panelUri == null) a.pickPanelBackground()
+            if (it == PanelBackground.IMAGE && ThemeState.panelUri == null) {
+                // Sin imagen propia: la de la app, si hay; si no, se elige una.
+                val app = ThemeState.backgroundUri
+                if (app != null) usePanelImage(a, app, fromApp = true) else a.pickPanelBackground()
+            }
             else { ThemeState.panelBackground = it; Prefs.setPanelBackground(a, it) }
         }
         when (ThemeState.panelBackground) {
@@ -609,7 +610,14 @@ internal fun PanelLookPanel(a: MainActivity) {
                 SliderRow(tr("Desenfoque", "Blur"), ThemeState.panelBlur, 0..100) { ThemeState.panelBlur = it; Prefs.setPanelBlur(a, it) }
             }
             PanelBackground.IMAGE -> {
-                ImageButtons(a) { a.pickPanelBackground() }
+                // Un solo lugar para la imagen del panel: la misma de la app (cambia con ella) u otra propia.
+                val app = ThemeState.backgroundUri
+                if (app != null) ChoiceRow(tr("Imagen", "Image"), listOf(true to tr("La de la app", "The app's"), false to tr("Otra", "Another")),
+                    ThemeState.imageOnPanel) { fromApp ->
+                    if (fromApp) usePanelImage(a, app, fromApp = true)
+                    else { ThemeState.imageOnPanel = false; Prefs.setImageOnPanel(a, false); a.pickPanelBackground() }
+                }
+                if (!ThemeState.imageOnPanel || app == null) ImageButtons(a) { a.pickPanelBackground() }
                 // Lateral: la imagen de cabecera o de fondo.
                 if (ThemeState.panelSide) {
                     ChoiceRow(tr("Imagen en", "Image as"), listOf(true to tr("Cabecera", "Header"), false to tr("Fondo", "Background")), ThemeState.panelHeader) {

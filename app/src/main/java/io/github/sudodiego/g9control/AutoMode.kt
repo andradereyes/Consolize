@@ -546,6 +546,7 @@ class AutoModeService : AccessibilityService() {
         hiddenForApp = false
         lastPackage = pkg
         Memory.openedByUser(this, pkg)
+        val seenBefore = RecentApps.lastSeen(this, pkg)
         RecentApps.push(this, pkg)
         // Recientes de Android (con Shizuku), para que Inicio y el selector muestren lo que de verdad sigue abierto.
         scope.launch(kotlinx.coroutines.Dispatchers.IO) { RecentApps.refreshSystem(this@AutoModeService) }
@@ -557,9 +558,10 @@ class AutoModeService : AccessibilityService() {
         // cargador. ZUI tarda un momento en decidir si es juego.
         main.removeCallbacks(bypassCheck)
         main.postDelayed(bypassCheck, 3000)
-        // Shadow Rec al abrir un juego (si se pidió): después de que ZUI decide que es juego y el juego ya cargó.
+        // Shadow Rec al abrir un juego (si se pidió): apenas ZUI dice que es juego (se pregunta cada 0,7 s), mientras
+        // carga; así el instante congelado no cae en plena partida.
         main.removeCallbacks(shadowAutoCheck)
-        if (AutoRules.shadowAuto(this)) main.postDelayed(shadowAutoCheck, 6000)
+        if (AutoRules.shadowAuto(this)) { shadowPkg = pkg; shadowSeen = seenBefore; shadowTries = 0; main.postDelayed(shadowAutoCheck, 800) }
         Log.d(TAG, "app al frente: $pkg (${event.className}), ventana $appWindowId, modo ${ModeSwitcher.detect()}, ZUI ${ZuiGame.sideBar(this)}")
         // Frecuencia de la pantalla elegida para esta app (o la de siempre).
         RefreshRate.applyFor(this, pkg)
@@ -612,9 +614,17 @@ class AutoModeService : AccessibilityService() {
      * Miniaturas sin tener que abrir el panel: la app al frente se captura sola (solo su ventana, Android 14+) a los 5 s
      * de llegar y cada minuto. Solo las que salen en recientes (no launchers ni esta app) y con la pantalla encendida.
      */
-    private val shadowAutoCheck = Runnable {
-        val on = getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
-        if (on && lastPackage != null && lastPackage != packageName && ZuiGame.inGame(this)) panel.autoShadow()
+    private var shadowPkg: String? = null
+    private var shadowSeen = 0L
+    private var shadowTries = 0
+    private val shadowAutoCheck: Runnable = object : Runnable {
+        override fun run() {
+            val pkg = shadowPkg ?: return
+            if (pkg != lastPackage || pkg == packageName) return
+            val on = getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
+            if (on && ZuiGame.inGame(this@AutoModeService)) panel.autoShadow(pkg, shadowSeen)
+            else if (++shadowTries < 12) main.postDelayed(this, 700)
+        }
     }
 
     private val thumbTick: Runnable = object : Runnable {
