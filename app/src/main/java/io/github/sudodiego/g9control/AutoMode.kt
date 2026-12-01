@@ -429,6 +429,8 @@ class AutoModeService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         active = this
+        // La luz de los controles que la dejan cambiar (G8+ y otros tipo DualShock), con el color elegido.
+        PadLights.start(this)
         // Al arrancar sin control con los gestos bloqueados (por ejemplo, el control se apagó con la tablet apagada).
         main.postDelayed({ guardGestureLock() }, 3000)
         UiSounds.preload(this)

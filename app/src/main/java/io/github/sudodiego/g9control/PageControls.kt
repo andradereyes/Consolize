@@ -45,7 +45,56 @@ fun ShortcutsPage(s: AppState, a: MainActivity) {
 @Composable
 private fun ShortcutsContent(s: AppState, a: MainActivity) {
     // Cada parte se abre sola desde la tarjeta de Controles (ver CATEGORY_ENTRIES).
-    TwoPane(first = { GuidePanel(a) }, second = { OtherShortcutsPanel(a); TabletButtonsPanel(a) })
+    TwoPane(first = { GuidePanel(a) }, second = { OtherShortcutsPanel(a); TabletButtonsPanel(a); PadLightPanel(a) })
+}
+
+/**
+ * La luz de los controles que la dejan cambiar (G8+ y otros tipo DualShock): el color de siempre del control, apagada
+ * o uno elegido (los colores de la app o cualquiera con la rueda). Se ve al instante en el control.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PadLightPanel(a: MainActivity) {
+    val pads = remember { PadLights.devices() }
+    if (pads.isEmpty()) return
+    var color by remember { mutableStateOf(PadLights.color(a)) }
+    var wheel by remember { mutableStateOf(false) }
+    fun set(c: Int?) { color = c; PadLights.setColor(a, c) }
+    Panel(tr("Luz del control", "Controller light"), pads.joinToString(" · ") { it.name }) {
+        val presets = listOf(0xFFFFFFFF, 0xFF5CC8FF, 0xFF3D6BFF, 0xFF8F7CFF, 0xFFFF5CA8, 0xFFFF4040, 0xFFFF9A3D, 0xFFFFD23D, 0xFF4CC38A).map { it.toInt() }
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // La suya (no se toca) y apagada.
+            LightSwatch(null, color == null, tr("Suya", "Default")) { set(null) }
+            LightSwatch(0xFF000000.toInt(), color == 0xFF000000.toInt(), tr("Apagada", "Off")) { set(0xFF000000.toInt()) }
+            presets.forEach { c -> LightSwatch(c, color == c, null) { set(c) } }
+            LightSwatch(color?.takeIf { it !in presets && it != 0xFF000000.toInt() }, false, tr("Otro", "Other"), wheel = true) { wheel = true }
+        }
+    }
+    if (wheel) ColorWheelDialog(tr("Luz del control", "Controller light"), (color ?: 0xFF5CC8FF.toInt()).toLong() and 0xFFFFFFFFL, { wheel = false }) {
+        set(it.toInt()); wheel = false
+    }
+}
+
+@Composable
+private fun LightSwatch(c: Int?, selected: Boolean, label: String?, wheel: Boolean = false, onClick: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(when {
+                c != null -> androidx.compose.ui.graphics.Color(c)
+                wheel -> androidx.compose.ui.graphics.Color.Transparent
+                else -> cs.surfaceVariant
+            })
+            .then(if (wheel && c == null) Modifier.background(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(
+                androidx.compose.ui.graphics.Color.Red, androidx.compose.ui.graphics.Color.Yellow, androidx.compose.ui.graphics.Color.Green,
+                androidx.compose.ui.graphics.Color.Cyan, androidx.compose.ui.graphics.Color.Blue, androidx.compose.ui.graphics.Color.Magenta,
+                androidx.compose.ui.graphics.Color.Red))) else Modifier)
+            .border(if (selected) 3.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant, androidx.compose.foundation.shape.CircleShape)
+            .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+            if (c == null && !wheel) Icon(Icons.Outlined.Block, null, Modifier.size(20.dp), tint = cs.onSurfaceVariant)
+        }
+        if (label != null) { Spacer(Modifier.height(4.dp)); Text(label, fontSize = 12.sp) }
+    }
 }
 
 /** Íconos de lo que puede hacer la guía y sus combinaciones. */

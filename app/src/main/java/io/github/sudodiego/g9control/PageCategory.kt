@@ -80,7 +80,10 @@ fun entriesFor(s: AppState, sec: Section): List<Entry> = when (sec) {
         Entry({ tr("Combinaciones", "Button combos") }, Page.CONTROLS, "combos", Icons.Outlined.Gamepad, part("Combinaciones", "Button combos")),
         Entry({ tr("Botones de volumen", "Volume buttons") }, Page.CONTROLS, "volume", Icons.AutoMirrored.Outlined.VolumeUp, part("Botones de volumen", "Volume buttons")),
         Entry({ tr("Probar control", "Test controller") }, Page.TEST, "test", Icons.Outlined.TouchApp),
-    ) + if (!s.g9Known) emptyList() else listOf(
+    ) + (if (PadLights.devices().isEmpty()) emptyList() else listOf(
+        // Solo con un control que deje cambiar su luz (el G8+ y otros tipo DualShock) conectado.
+        Entry({ tr("Luz del control", "Controller light") }, Page.CONTROLS, "pad_light", Icons.Outlined.Lightbulb, part("Luz del control", "Controller light")),
+    )) + if (!s.g9Known) emptyList() else listOf(
         Entry({ "Legion G9" }, Page.HOME, "g9", Icons.Outlined.VideogameAsset),
         Entry({ tr("Cambio de modo", "Mode switching") }, Page.AUTO, "g9_auto", Icons.Outlined.SwapHoriz),
         Entry({ tr("Luces", "Lights") }, Page.LIGHTS, "g9_lights", Icons.Outlined.Lightbulb),

@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 enum class Target(val label: String) { XINPUT("X-Input"), DS5("DS5") }
 
 object Prefs {
-    private fun sp(ctx: Context) = ctx.getSharedPreferences("g9", Context.MODE_PRIVATE)
+    internal fun sp(ctx: Context) = ctx.getSharedPreferences("g9", Context.MODE_PRIVATE)
 
     /** Ya se vio la configuración inicial. */
     fun setupDone(ctx: Context) = sp(ctx).getBoolean("setup_done", false)
