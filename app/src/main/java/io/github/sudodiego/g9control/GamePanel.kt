@@ -131,7 +131,7 @@ import java.util.Locale
 /** Selector de apps: cuántas apps van en la fila corta de "Abrir otra app" y las columnas de "Todas las apps". */
 internal const val SWITCHER_APPS = 9
 /** Cuántas favoritas como mucho en la fila de abajo del selector. */
-internal const val SWITCHER_FAVS = 5
+internal const val SWITCHER_FAVS = 8
 internal const val SWITCHER_COLS = 8
 
 /**
@@ -1184,11 +1184,10 @@ class GamePanel(private val svc: AutoModeService) {
         }
         // El selector: las recientes y, en otra fila, todas las apps para abrir una nueva (una guía, el navegador…).
         if (switcher) {
-            val skip = recents.toSet() + listOfNotNull(svc.foregroundApp)
-            // Abajo solo tus favoritas (antes se rellenaba con las más usadas y salían 7 apps al azar), un "+" para agregar
-            // otra (abre la lista completa, donde Y la fija) mientras haya lugar, y "Todas las apps".
+            // Abajo tus favoritas, siempre en su lugar: también las que están abiertas (arriba salen como ficha y aquí
+            // igual, para que no se muevan de donde uno está acostumbrado a encontrarlas).
             val launch = RecentApps.launchable(svc)
-            val favs = RecentApps.favorites(svc).filter { it in launch && it !in skip }.take(SWITCHER_FAVS)
+            val favs = RecentApps.favorites(svc).filter { it in launch }.take(SWITCHER_FAVS)
             favs.forEach { add(appItem(it)) }
             // Sin "Añadir" ni "Todas las apps" aquí: las dos llevaban a lo mismo que RB en la barra de abajo.
             return@buildList
