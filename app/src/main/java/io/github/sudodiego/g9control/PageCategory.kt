@@ -119,9 +119,16 @@ fun settingsGroups(): List<SettingsGroup> = listOf(
     SettingsGroup("panel", { tr("Panel de juego", "Game panel") }, Icons.Outlined.Dashboard, listOf(SettingsItem(Page.PANEL))),
     SettingsGroup("battery", { tr("Batería", "Battery") }, Icons.Outlined.BatteryFull, listOf(SettingsItem(Page.BATTERY), SettingsItem(Page.USAGE))),
     SettingsGroup("screen", { tr("Pantalla", "Screen") }, Icons.Outlined.TabletAndroid, listOf(SettingsItem(Page.SCREEN),
-        SettingsItem(Page.GAMEPANEL) { setOf(tr("Hz en juegos", "Refresh rate in games"), "Game Assistant") })),
+        SettingsItem(Page.GAMEPANEL, part("Hz en juegos", "Refresh rate in games")))),
     SettingsGroup("captures", { tr("Capturas y monitor", "Screenshots and monitor") }, Icons.Outlined.Screenshot, listOf(SettingsItem(Page.CAPTURES))),
-    SettingsGroup("achievements", { tr("Logros", "Achievements") }, Icons.Outlined.Star, listOf(SettingsItem(Page.GAMEPANEL, part("Logros sin internet", "Offline achievements")))),
+    // Game Assistant estaba en Pantalla (no tiene que ver): va con los logros, lo otro de los juegos.
+    SettingsGroup("achievements", { tr("Game Assistant y logros", "Game Assistant and achievements") }, Icons.Outlined.SportsEsports,
+        listOf(SettingsItem(Page.GAMEPANEL) { setOf("Game Assistant", tr("Logros sin internet", "Offline achievements")) })),
+    // Todos los avisos juntos (siguen también en su lugar: el cambio de modo en Control y los de batería en Batería).
+    SettingsGroup("notices", { tr("Avisos", "Notices") }, Icons.Outlined.Notifications, listOf(
+        SettingsItem(Page.AUTO, part("Avisos de cambio de modo", "Mode change notices")),
+        SettingsItem(Page.BATTERY, part("Avisos de batería", "Battery notices")),
+        SettingsItem(Page.CAPTURES, part("Capturas y grabación", "Screenshots and recording")))),
     SettingsGroup("appearance", { tr("Apariencia", "Appearance") }, Icons.Outlined.Palette, listOf(SettingsItem(Page.DIAGNOSTICS, part("Apariencia", "Appearance")))),
     SettingsGroup("permissions", { tr("Permisos", "Permissions") }, Icons.Outlined.VerifiedUser, listOf(SettingsItem(Page.DIAGNOSTICS, part("Permisos", "Permissions")))),
     SettingsGroup("general", { tr("General", "General") }, Icons.Outlined.Settings, listOf(SettingsItem(Page.DIAGNOSTICS, part("General", "General")))),

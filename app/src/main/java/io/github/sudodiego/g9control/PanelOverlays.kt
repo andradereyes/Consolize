@@ -794,7 +794,7 @@ internal fun noticeBackground(light: Boolean, opaque: Boolean, dp: Float): andro
     if (!liquid) return android.graphics.drawable.GradientDrawable().apply {
         setColor((if (opaque) 0xFF000000.toInt() else if (light) 0xF2000000.toInt() else 0xEE000000.toInt()) or base); cornerRadius = r
     }
-    val p = ThemeState.liquidParams
+    val p = if (ThemeState.panelLiquid) ThemeState.panelLiquidParams else ThemeState.liquidParams
     val alpha = if (opaque) 255 else (110 + p.tint * 1.3f).toInt().coerceIn(110, 240)
     val fill = android.graphics.drawable.GradientDrawable().apply { setColor((alpha shl 24) or base); cornerRadius = r }
     val shine = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,

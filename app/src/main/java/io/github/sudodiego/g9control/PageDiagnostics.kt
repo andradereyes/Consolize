@@ -37,7 +37,6 @@ fun DiagnosticsPage(s: AppState, a: MainActivity) {
     // Herramientas de desarrollo: como en Android, aparecen al tocar la versión 5 veces.
     var dev by remember { mutableStateOf(Prefs.devTools(a)) }
     var taps by remember { mutableIntStateOf(0) }
-    var anim by remember { mutableStateOf(AutoRules.noticeAnim(a)) }
     var loop by remember { mutableStateOf(Prefs.backgroundLoop(a)) }
     TwoPane(
         first = {
@@ -134,7 +133,6 @@ fun DiagnosticsPage(s: AppState, a: MainActivity) {
             Panel(tr("General", "General")) {
                 ChoiceRow(tr("Idioma", "Language"), AppLang.entries.map { it to it.label }, Lang.choice) { Lang.set(a, it) }
                 SoundSettings(a)
-                ChoiceRow(tr("Animación de los avisos", "Notice animation"), NoticeAnim.entries.map { it to it.label }, anim) { anim = it; AutoRules.setNoticeAnim(a, it); AutoRules.setShotAnim(a, it) }
                 // Respaldo de todo (perfiles del G9 incluidos): para reinstalar o cambiar de tablet sin perder nada.
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedButton(onClick = { a.saveBackup() }) { Text(tr("Guardar respaldo", "Save backup")) }
@@ -351,6 +349,9 @@ fun NoticesPanel(s: AppState, a: MainActivity) {
     // Estas opciones son de la app, no del control: siempre se pueden cambiar.
     CompositionLocalProvider(LocalEditable provides LocalGateOk.current) {
         Panel(tr("Avisos de cambio de modo", "Mode change notices")) {
+            // Cómo entran todos los avisos (antes estaba suelto en General).
+            var anim by remember { mutableStateOf(AutoRules.noticeAnim(a)) }
+            ChoiceRow(tr("Animación de los avisos", "Notice animation"), NoticeAnim.entries.map { it to it.label }, anim) { anim = it; AutoRules.setNoticeAnim(a, it); AutoRules.setShotAnim(a, it) }
             NoticeBox(tr("Al abrir una app", "When opening an app"), tr("Si usa otro modo del G9", "If it uses another G9 mode"),
                 if (on) { { AutoRules.preview(a, if (small) "mini" else "big") } } else null) {
                 ChoiceChips(listOf(false to tr("Tarjeta en el centro", "Card in the center"), true to tr("Aviso pequeño", "Small notice")), small) {
@@ -433,6 +434,15 @@ private fun GamePanelSettings(s: AppState, a: MainActivity) {
                 MultiChips(AutoRules.PerfItem.entries.map { it to it.label }, items) { it, sel ->
                     items = if (sel) items + it else items - it; AutoRules.setPerfItems(a, items)
                 }
+            }
+        }
+        // El mini monitor de arriba del panel, aquí junto al otro (antes estaba en Editar mosaicos).
+        Panel(tr("Mini monitor del panel", "Panel mini monitor"), trailing = {
+            Switch(ThemeState.panelStats, { Prefs.setPanelStats(a, it); ThemeState.panelStats = it })
+        }) {
+            if (ThemeState.panelStats) MultiChips(PanelStat.entries.map { it to it.label }, ThemeState.panelStatItems) { st, on ->
+                ThemeState.panelStatItems = if (on) ThemeState.panelStatItems + st else ThemeState.panelStatItems - st
+                Prefs.setPanelStatItems(a, ThemeState.panelStatItems)
             }
         }
         }) }
@@ -529,13 +539,8 @@ internal fun PanelShowControls(a: MainActivity) {
                 }, label = { Text(sec.label) }, leadingIcon = { Icon(DuoIcons.duo(sec.icon), null, Modifier.size(18.dp)) })
             }
         }
-        var stats by remember { mutableStateOf(Prefs.panelStats(a)) }
+        // El mini monitor pasó a Capturas y monitor (junto al monitor de rendimiento).
         var pct by remember { mutableStateOf(Prefs.panelBatteryPct(a)) }
-        SwitchRow(tr("Mini monitor", "Mini monitor"), stats) { stats = it; Prefs.setPanelStats(a, it); ThemeState.panelStats = it }
-        if (stats) MultiChips(PanelStat.entries.map { it to it.label }, ThemeState.panelStatItems) { st, on ->
-            ThemeState.panelStatItems = if (on) ThemeState.panelStatItems + st else ThemeState.panelStatItems - st
-            Prefs.setPanelStatItems(a, ThemeState.panelStatItems)
-        }
         SwitchRow(tr("Porcentaje de batería arriba", "Battery percentage at the top"), pct) { pct = it; Prefs.setPanelBatteryPct(a, it) }
     }
 }
@@ -564,10 +569,12 @@ internal fun PanelLookPanel(a: MainActivity) {
         // Congelar el juego al abrir: con cualquier fondo (el fondo "Juego en pausa" ya lo hace siempre).
         // Para qué sirve: detrás del panel (transparente o de vidrio) queda una foto quieta del juego en vez del juego en
         // movimiento, que distrae. El juego no se pausa.
-        if (ThemeState.panelBackground != PanelBackground.GAME) SwitchTile(Icons.Outlined.PauseCircle, tr("Congelar la imagen del juego", "Freeze the game picture"),
-            ThemeState.panelFreeze, sub = tr("Detrás del panel queda quieta (útil con transparencia o vidrio). El juego sigue corriendo.",
-                "It stays still behind the panel (useful with transparency or glass). The game keeps running.")) {
-            ThemeState.panelFreeze = it; Prefs.setPanelFreeze(a, it)
+        // Un solo lugar para congelar: con el fondo "Juego en pausa" queda encendido (ese fondo es la imagen congelada).
+        val pauseBg = ThemeState.panelBackground == PanelBackground.GAME
+        SwitchTile(Icons.Outlined.PauseCircle, tr("Congelar la imagen del juego", "Freeze the game picture"),
+            pauseBg || ThemeState.panelFreeze, sub = if (pauseBg) tr("Siempre, con el fondo Juego en pausa", "Always, with the Paused game background")
+                else tr("Detrás del panel queda quieta. El juego sigue corriendo.", "It stays still behind the panel. The game keeps running.")) {
+            if (!pauseBg) { ThemeState.panelFreeze = it; Prefs.setPanelFreeze(a, it) }
         }
         if (ThemeState.freezesGame) SliderRow(tr("Oscurecer", "Dim"), ThemeState.panelPauseDim, 0..90) { ThemeState.panelPauseDim = it; Prefs.setPanelPauseDim(a, it) }
     }
@@ -655,13 +662,11 @@ internal fun PanelLookPanel(a: MainActivity) {
     // mosaicos nuevos y un fondo que no sea liso (sobre un color liso no hay qué desenfocar).
     if (!ThemeState.panelClassic && ThemeState.panelBackground != PanelBackground.PLAIN && android.os.Build.VERSION.SDK_INT >= 31)
         Panel(tr("Vidrio líquido", "Liquid glass")) {
-            // Al encenderlo se congela también la imagen del juego (el vidrio se ve mejor sobre algo quieto); se puede
-            // volver a apagar aparte.
+            // Ya no congela solo la imagen al encenderlo (se cambiaba otra opción sin avisar): eso queda en General.
             SwitchRow(tr("Mosaicos de vidrio líquido", "Liquid glass tiles"), ThemeState.panelLiquid) {
                 ThemeState.panelLiquid = it; Prefs.setPanelLiquid(a, it)
-                if (it && !ThemeState.panelFreeze) { ThemeState.panelFreeze = true; Prefs.setPanelFreeze(a, true) }
             }
-            if (ThemeState.panelLiquid) LiquidSliders(a)
+            if (ThemeState.panelLiquid) LiquidSliders(a, panel = true)
         }    // Tema y color valen también para los avisos y las guías (lo que se dibuja sobre el juego).
     Panel(tr("Colores", "Colors"), tr("También en avisos y guías", "Also in notices and guides")) {
         ChoiceRow(tr("Tema", "Theme"), PanelTone.entries.map { it to it.label }, ThemeState.panelTone) { ThemeState.panelTone = it; Prefs.setPanelTone(a, it) }
@@ -869,11 +874,14 @@ private fun ImageButtons(a: MainActivity, pick: () -> Unit) {
     }
 }
 
-/** Cómo es el vidrio líquido (en la app y en el panel: los mismos ajustes). Se ve al instante. */
+/** Cómo es el vidrio líquido, el de la app o ([panel]) el del panel: cada uno se ajusta aparte. Se ve al instante. */
 @Composable
-internal fun LiquidSliders(a: MainActivity) {
-    val p = ThemeState.liquidParams
-    fun set(n: LiquidParams) { ThemeState.liquidParams = n; Prefs.setLiquidParams(a, n) }
+internal fun LiquidSliders(a: MainActivity, panel: Boolean = false) {
+    val p = if (panel) ThemeState.panelLiquidParams else ThemeState.liquidParams
+    fun set(n: LiquidParams) {
+        if (panel) { ThemeState.panelLiquidParams = n; Prefs.setPanelLiquidParams(a, n) }
+        else { ThemeState.liquidParams = n; Prefs.setLiquidParams(a, n) }
+    }
     SliderRow(tr("Desenfoque", "Blur"), p.blur, 0..80) { set(p.copy(blur = it)) }
     if (android.os.Build.VERSION.SDK_INT >= 33) SliderRow(tr("Refracción", "Refraction"), p.refraction, 0..100) { set(p.copy(refraction = it)) }
     SliderRow(tr("Tinte", "Tint"), p.tint, 0..100) { set(p.copy(tint = it)) }

@@ -363,7 +363,7 @@ fun androidx.compose.foundation.layout.BoxScope.LiquidBehind(radius: androidx.co
     var o by remember { mutableStateOf(Offset.Zero) }
     var size by remember { mutableStateOf(androidx.compose.ui.geometry.Size.Zero) }
     val r = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
-    val p = ThemeState.liquidParams
+    val p = ThemeState.panelLiquidParams
     Box(Modifier.matchParentSize().onGloballyPositioned { o = it.positionInRoot(); size = it.size.toSize() }
         .graphicsLayer { renderEffect = liquidEffect(p, size, r)?.asComposeRenderEffect() }
         .drawBehind { translate(g.origin.x - o.x, g.origin.y - o.y) { drawLayer(g.layer) } })
@@ -381,7 +381,7 @@ fun Modifier.glassBg(color: Color, radius: androidx.compose.ui.unit.Dp): Modifie
     val inner = androidx.compose.ui.graphics.rememberGraphicsLayer()
     var o by remember { mutableStateOf(Offset.Zero) }
     val r = with(androidx.compose.ui.platform.LocalDensity.current) { radius.toPx() }
-    val p = ThemeState.liquidParams
+    val p = ThemeState.panelLiquidParams
     return this.onGloballyPositioned { o = it.positionInRoot() }.drawBehind {
         inner.renderEffect = liquidEffect(p, size, r)?.asComposeRenderEffect()
         inner.record { translate(g.origin.x - o.x, g.origin.y - o.y) { drawLayer(g.layer) } }

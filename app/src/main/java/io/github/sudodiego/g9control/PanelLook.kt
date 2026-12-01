@@ -1054,7 +1054,7 @@ private fun BadgeTile(item: PanelItem, selected: Boolean, modifier: Modifier, on
     ) {
       Box {
         // Vidrio líquido: el fondo del panel desenfocado detrás, con el tinte del mosaico más suave encima.
-        if (liquid) { LiquidBehind(16.dp); Box(Modifier.matchParentSize().background(tileColor.copy(alpha = tileColor.alpha * ThemeState.liquidParams.tint / 100f))) }
+        if (liquid) { LiquidBehind(16.dp); Box(Modifier.matchParentSize().background(tileColor.copy(alpha = tileColor.alpha * ThemeState.panelLiquidParams.tint / 100f))) }
         Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             if (item.appIcon != null) androidx.compose.foundation.Image(item.appIcon, null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
             else Box(

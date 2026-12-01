@@ -48,6 +48,11 @@ object Prefs {
     fun liquidParams(ctx: Context) = sp(ctx).let { LiquidParams(it.getInt("lq_blur", 38), it.getInt("lq_refr", 40), it.getInt("lq_tint", 50), it.getInt("lq_high", 50), it.getInt("lq_rim", 55)) }
     fun setLiquidParams(ctx: Context, p: LiquidParams) = sp(ctx).edit().putInt("lq_blur", p.blur).putInt("lq_refr", p.refraction)
         .putInt("lq_tint", p.tint).putInt("lq_high", p.highlight).putInt("lq_rim", p.rim).apply()
+    /** El vidrio líquido del panel, aparte del de la app (la primera vez, los mismos valores que la app). */
+    fun panelLiquidParams(ctx: Context) = liquidParams(ctx).let { d -> sp(ctx).let {
+        LiquidParams(it.getInt("plq_blur", d.blur), it.getInt("plq_refr", d.refraction), it.getInt("plq_tint", d.tint), it.getInt("plq_high", d.highlight), it.getInt("plq_rim", d.rim)) } }
+    fun setPanelLiquidParams(ctx: Context, p: LiquidParams) = sp(ctx).edit().putInt("plq_blur", p.blur).putInt("plq_refr", p.refraction)
+        .putInt("plq_tint", p.tint).putInt("plq_high", p.highlight).putInt("plq_rim", p.rim).apply()
 
     fun cardTone(ctx: Context) = runCatching { CardTone.valueOf(sp(ctx).getString("card_tone", null)!!) }.getOrDefault(CardTone.NIGHT)
     fun setCardTone(ctx: Context, v: CardTone) = sp(ctx).edit().putString("card_tone", v.name).apply()
