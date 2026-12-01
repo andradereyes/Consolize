@@ -349,8 +349,7 @@ internal fun panelDims(ctx: android.content.Context): PanelDims {
     val tileW = minOf(172f, maxTile).dp
     val width = tileW * cols + GAP * (cols - 1) + CARD_PAD * 2
     // Lateral: dos mosaicos de ancho y alto completo (la ventana ocupa el alto).
-    // Más ancho que antes: el riel de pestañas lleva sus nombres (+80 dp).
-    if (ThemeState.panelSide) return PanelDims(2, 172.dp, 172.dp * 2 + GAP + CARD_PAD * 2 + 80.dp, null)
+    if (ThemeState.panelSide) return PanelDims(2, 172.dp, 172.dp * 2 + GAP + CARD_PAD * 2, null)
     val height = shape.ratio?.let { minOf(width.value / it, screenH * 0.92f).dp }
     return PanelDims(cols, tileW, width, height)
 }
@@ -557,14 +556,6 @@ private fun quickTabIcon(k: QuickTab): ImageVector = when (k) {
     QuickTab.SYSTEM -> DuoIcons.Home
     QuickTab.SUB -> DuoIcons.Sliders
 }
-private fun quickTabName(k: QuickTab): String = when (k) {
-    QuickTab.PINNED -> tr("Fijados", "Pinned")
-    QuickTab.GAME -> tr("Juego", "Game")
-    QuickTab.SCREEN -> tr("Pantalla", "Screen")
-    QuickTab.RECENT -> tr("Recientes", "Recent")
-    QuickTab.SYSTEM -> tr("Sistema", "System")
-    QuickTab.SUB -> ""
-}
 
 /**
  * Panel lateral, mezcla de las listas rápidas de Switch y Steam Deck (docs/maquetas/v6.html): arriba la imagen o el GIF
@@ -622,23 +613,17 @@ private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Uni
             if (!ui.sub && ui.stats) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 8.dp)) { PanelStats() }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 // Pestañas: íconos en pastillas; la abierta, rellena del acento. LB arriba y RB abajo: con ellos se cambian.
-                // Cada pestaña con su ícono y su nombre (antes solo el ícono y costaba acordarse dónde estaba cada cosa).
-                if (tabs.size > 1) Column(Modifier.width(150.dp).fillMaxHeight().background(Color.Black.copy(alpha = if (light) 0.04f else 0.18f))
-                    .padding(horizontal = 8.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Pestañas: solo íconos en pastillas (con nombres quedaba muy ancho); la abierta, rellena del acento.
+                if (tabs.size > 1) Column(Modifier.width(70.dp).fillMaxHeight().background(Color.Black.copy(alpha = if (light) 0.04f else 0.18f))
+                    .padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     KeyBadge("LB")
                     meta.forEachIndexed { t, (kind, idx) ->
                         val on = t == cur
-                        val shape = RoundedCornerShape(16.dp)
                         // Con el foco en las pestañas (← desde la lista), la abierta lleva además un aro.
-                        Row(Modifier.fillMaxWidth().height(46.dp).clip(shape).background(if (on) PANEL_ACCENT else Color.Transparent)
-                            .then(if (on && ui.onTabs) Modifier.border(3.dp, PANEL_FG, shape) else Modifier)
-                            .clickable { idx.firstOrNull()?.let { ui.tab = t; ui.sel = it } }.padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            Icon(quickTabIcon(kind), null, Modifier.size(22.dp), tint = if (on) ON_TILE_ON else PANEL_MUTED)
-                            Spacer(Modifier.width(10.dp))
-                            Text(quickTabName(kind), color = if (on) ON_TILE_ON else PANEL_MUTED, fontSize = 15.sp,
-                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        Box(Modifier.size(50.dp).clip(RoundedCornerShape(18.dp)).background(if (on) PANEL_ACCENT else Color.Transparent)
+                            .then(if (on && ui.onTabs) Modifier.border(3.dp, PANEL_FG, RoundedCornerShape(18.dp)) else Modifier)
+                            .clickable { idx.firstOrNull()?.let { ui.tab = t; ui.sel = it } }, contentAlignment = Alignment.Center) {
+                            Icon(quickTabIcon(kind), null, Modifier.size(26.dp), tint = if (on) ON_TILE_ON else PANEL_MUTED)
                         }
                     }
                     KeyBadge("RB")
