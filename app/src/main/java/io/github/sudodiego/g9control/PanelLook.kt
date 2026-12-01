@@ -640,6 +640,15 @@ private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Uni
                             QuickSideButton(ui.items[j], !ui.onTabs && j == ui.sel) { onPick(j) }
                         }
                     }
+                    // "Fijados" sin nada fijado todavía: cómo se fija.
+                    if (meta.getOrNull(cur)?.first == QuickTab.PINNED && rows.none { ui.items[it].pinnable() }) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(DuoIcons.Pin, null, Modifier.size(18.dp), tint = PANEL_MUTED)
+                            Spacer(Modifier.width(8.dp))
+                            ButtonHints(tr("X en cualquier botón lo fija aquí", "X on any button pins it here"), PANEL_MUTED, fontSize = 13)
+                        }
+                    }
                 }
             }
             PanelFooter(ui, Modifier.align(Alignment.End).padding(horizontal = 22.dp, vertical = 14.dp), compact = true)
@@ -863,20 +872,24 @@ private fun PanelGrid(ui: PanelUi, fixed: Boolean, modifier: Modifier, onPick: (
 private fun PanelFooter(ui: PanelUi, modifier: Modifier, compact: Boolean = false) {
     // Los botones dibujados (como la barra de abajo de la app), no escritos: "A elegir · B cerrar" → insignias A y B.
     // [compact] (panel lateral): solo los botones con una o dos palabras; las frases largas se cortaban.
-    // Panel lateral: X fija o quita lo elegido de "Fijados".
+    // Panel lateral: X fija o quita lo elegido de "Fijados". Va antes de B (al final se cortaba y no se veía).
     val cur = ui.items.getOrNull(ui.sel)
     val pin = if (compact && !ui.onTabs && !ui.editing && !ui.sub && cur?.pinnable() == true)
-        (if (cur.tile in ThemeState.panelPinned) tr(" · X quitar", " · X unpin") else tr(" · X fijar", " · X pin")) else ""
-    ButtonHints(
-        (if (ui.onTabs) tr("A entrar · B cerrar", "A enter · B close")
+        (if (cur.tile in ThemeState.panelPinned) tr("X quitar", "X unpin") else tr("X fijar", "X pin")) else null
+    val base = (if (ui.onTabs) tr("A entrar · B cerrar", "A enter · B close")
         else ui.items.getOrNull(ui.sel)?.takeIf { ui.editing }?.hint
             ?: ui.items.getOrNull(ui.sel)?.takeIf { !ui.sub }?.foot
             // En el selector de apps (encabezado corto) va lo suyo: X cierra, no Y.
             ?: ui.items.getOrNull(ui.sel)?.takeIf { it.section == PanelRow.RECENT && !ui.sub }?.let {
                 tr("A volver · Y cerrar · B salir", "A resume · Y close · B exit") }
             ?: ui.footer ?: if (ui.sub) tr("A elegir · B volver", "A select · B back")
-            else tr("A elegir · B cerrar", "A select · B close")) + pin,
-        PANEL_FG, modifier, fontSize = if (compact) 14 else 12, compact = compact)
+            else tr("A elegir · B cerrar", "A select · B close"))
+    // A, Y, luego X y al final B (así B, que siempre es igual, es lo que se corta si no cabe).
+    val text = if (pin == null) base else base.split(" · ").let { ps ->
+        val b = ps.filter { it.trim().startsWith("B ") }
+        (ps - b.toSet() + pin + b).joinToString(" · ")
+    }
+    ButtonHints(text, PANEL_FG, modifier, fontSize = if (compact) 14 else 12, compact = compact)
 }
 
 /**

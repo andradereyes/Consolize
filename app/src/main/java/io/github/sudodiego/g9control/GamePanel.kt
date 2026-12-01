@@ -796,6 +796,9 @@ class GamePanel(private val svc: AutoModeService) {
                 val now = ThemeState.panelPinned.let { if (tile in it) it - tile else it + tile }
                 ThemeState.panelPinned = now; Prefs.setPanelPinned(svc, now)
                 UiSounds.play(svc, UiSounds.Kind.SELECT, panel = true)
+                // Que se note: un aviso corto (además de la chinche en la fila).
+                if (tile in now) toast(tr("Fijado: ${item.label}", "Pinned: ${item.label}"), tr("Ahora está en la primera pestaña.", "Now it's in the first tab."), NoteKind.OK)
+                else toast(tr("Ya no está fijado: ${item.label}", "Unpinned: ${item.label}"), kind = NoteKind.INFO)
                 refresh()
                 // Si se quitó estando en "Fijados", se queda en esa pestaña (en la fila que ocupa su lugar).
                 val after = quickTabs(ui.items, ui.sub)
