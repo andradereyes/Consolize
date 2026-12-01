@@ -1097,7 +1097,8 @@ class GamePanel(private val svc: AutoModeService) {
     }
 
     /** Agrega el mosaico salvo que se haya ocultado (Panel → Qué se muestra). */
-    private fun MutableList<PanelItem>.addTile(t: PanelTile, i: PanelItem) { if (t !in ThemeState.panelHidden) { tileOf[i] = t; add(i) } }
+    // El ítem guarda su mosaico (para fijarlo en "Fijados"; antes solo quedaba en tileOf y nada se podía fijar).
+    private fun MutableList<PanelItem>.addTile(t: PanelTile, i: PanelItem) { if (t !in ThemeState.panelHidden) { tileOf[i] = t; if (i.tile == null) i.tile = t; add(i) } }
     /** De qué mosaico es cada ítem (para ordenarlos como se eligió en Panel → Editar mosaicos). */
     private val tileOf = java.util.IdentityHashMap<PanelItem, PanelTile>()
 

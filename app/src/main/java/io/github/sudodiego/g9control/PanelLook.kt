@@ -150,7 +150,7 @@ internal class PanelItem(
     /** Línea de abajo mientras está elegido (qué hacen A e Y): así [sub] dice solo el estado y no se corta. */
     val foot: String? = null,
     /** Cuál es, para poder ocultarlo (Panel → Qué se muestra). Null: siempre (avisos como "Activar Shizuku"). */
-    val tile: PanelTile? = null,
+    var tile: PanelTile? = null,
     val run: () -> Unit = {}
 )
 
