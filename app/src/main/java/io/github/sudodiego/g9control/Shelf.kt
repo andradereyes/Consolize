@@ -60,7 +60,9 @@ fun Cartridge(thumb: ImageBitmap?, icon: ImageBitmap?, selected: Boolean, accent
     val shape = RoundedCornerShape(22.dp)
     val gray = if (closed) ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) else null
     // Horizontal y con la proporción de su imagen, así se ve completa (antes era vertical y solo se veía el centro).
-    val ratio = thumb?.let { (it.width.toFloat() / it.height).coerceIn(1.25f, 2.1f) } ?: 1.6f
+    // Todas del mismo tamaño (la de la pantalla, 16:10): con la proporción de cada imagen, una app con la imagen más
+    // ancha (la galería) salía más alargada que las demás. La imagen se recorta un poco si no calza.
+    val ratio = 1.6f
     Box(modifier.height(height).aspectRatio(ratio)
         .graphicsLayer { translationY = -6.dp.toPx() * lift; scaleX = 1f + 0.03f * lift; scaleY = 1f + 0.03f * lift }) {
         Box(Modifier.matchParentSize().clip(shape)
