@@ -52,6 +52,9 @@ private fun ShortcutsContent(s: AppState, a: MainActivity) {
  * La luz de los controles que la dejan cambiar (G8+ y otros tipo DualShock): el color de siempre del control, apagada
  * o uno elegido (los colores de la app o cualquiera con la rueda). Se ve al instante en el control.
  */
+/** Negro puro el driver lo toma como "sin color" y vuelve al azul de siempre: casi negro la deja apagada. */
+private val LIGHT_OFF = 0xFF010101.toInt()
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun PadLightPanel(a: MainActivity) {
@@ -65,9 +68,9 @@ private fun PadLightPanel(a: MainActivity) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // La suya (no se toca) y apagada.
             LightSwatch(null, color == null, tr("Suya", "Default")) { set(null) }
-            LightSwatch(0xFF000000.toInt(), color == 0xFF000000.toInt(), tr("Apagada", "Off")) { set(0xFF000000.toInt()) }
+            LightSwatch(LIGHT_OFF, color == LIGHT_OFF, tr("Apagada", "Off")) { set(LIGHT_OFF) }
             presets.forEach { c -> LightSwatch(c, color == c, null) { set(c) } }
-            LightSwatch(color?.takeIf { it !in presets && it != 0xFF000000.toInt() }, false, tr("Otro", "Other"), wheel = true) { wheel = true }
+            LightSwatch(color?.takeIf { it !in presets && it != LIGHT_OFF }, false, tr("Otro", "Other"), wheel = true) { wheel = true }
         }
     }
     if (wheel) ColorWheelDialog(tr("Luz del control", "Controller light"), (color ?: 0xFF5CC8FF.toInt()).toLong() and 0xFFFFFFFFL, { wheel = false }) {
