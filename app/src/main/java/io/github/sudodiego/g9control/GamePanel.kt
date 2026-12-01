@@ -257,7 +257,8 @@ class GamePanel(private val svc: AutoModeService) {
         ui.items = items()
         // Empieza arriba de todo (el brillo, si las barras van primero): así la tarjeta no se abre ya desplazada.
         // El selector empieza en la app anterior (la segunda ficha; la primera es la de ahora): A cambia al tiro, como Alt-Tab.
-        ui.sel = if (switcher) (if (hereShown && ui.items.size > 1 && ui.items[1].section == PanelRow.RECENT) 1 else 0) else firstSel()
+        // En el selector, elegida la app de ahora (la primera ficha).
+        ui.sel = if (switcher) 0 else firstSel()
         header()
         if (view == null) { create(); UiSounds.play(svc, UiSounds.Kind.OPEN, panel = true) }
         svc.setPanelSticks(true)
@@ -1804,16 +1805,13 @@ class GamePanel(private val svc: AutoModeService) {
      * "Shadow Rec al abrir un juego": lo enciende solo si todavía no está grabando (así solo hay que apagarlo).
      * No interrumpe si el panel está abierto o ya se está haciendo otra cosa sobre Game Assistant.
      */
+    private val shadowUserOff = mutableSetOf<String>()
+    @Suppress("UNUSED_PARAMETER")
     fun autoShadow(pkg: String, seenBefore: Long) {
         scope.launch {
-            // Solo si el juego recién se abrió (no al volver a uno que ya estaba abierto, por ejemplo desde el
-            // selector): así se enciende mientras carga y no congela la imagen a mitad de partida.
-            val fresh = if (Shell.state == Shell.State.READY) {
-                val pid = Shell.run(Shell.pidof(pkg))?.trim()?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
-                val secs = pid?.let { Shell.parseElapsed(Shell.run(Shell.elapsed(it))) }
-                secs != null && secs <= 40
-            } else seenBefore == 0L || System.currentTimeMillis() - seenBefore > 15 * 60_000
-            if (!fresh) { android.util.Log.i("G9Auto", "Shadow Rec automático: $pkg ya estaba abierto, no se toca"); return@launch }
+            // Cada vez que se llega a un juego (también desde el selector), salvo en uno donde se apagó a mano: ahí
+            // queda apagado hasta que se vuelva a encender. Se pide apenas ZUI dice que es juego, durante el cambio.
+            if (pkg in shadowUserOff) { android.util.Log.i("G9Auto", "Shadow Rec automático: apagado a mano en $pkg"); return@launch }
             readShadow()
             if (isOpen || perfBusy || !ZuiGame.inGame(svc) || shadowOn()) return@launch
             android.util.Log.i("G9Auto", "Shadow Rec automático: encendiendo")
@@ -1847,6 +1845,8 @@ class GamePanel(private val svc: AutoModeService) {
             return false to Note(tr("Shadow Rec no está en su panel", "Shadow Rec isn't in its panel"), tr("Agrégalo en Game Assistant → Shortcut sort.", "Add it in Game Assistant → Shortcut sort."), NoteKind.FAIL)
         }
         tapNode(i)
+        // Apagado a mano en este juego: el automático no lo vuelve a encender aquí (encenderlo a mano lo permite de nuevo).
+        svc.foregroundApp?.let { if (was) shadowUserOff += it else shadowUserOff -= it }
         shadowKnown = !was
         shadowRecording = !was
         delay(900)

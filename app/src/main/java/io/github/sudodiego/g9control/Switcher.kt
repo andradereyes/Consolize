@@ -143,12 +143,7 @@ private fun ShelfRow(ui: PanelUi, recent: List<Int>, onPick: (Int) -> Unit) {
             val it = ui.items[i]
             Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPick(i) }) {
                 Cartridge(it.thumb, it.appIcon, i == ui.sel, PANEL_ACCENT, height = 150.dp, closed = it.pkg in ui.closed, oldest = i == oldest,
-                    danger = it.danger, favorite = it.active)
-                // La app en la que se está: una pastilla "Ahora" arriba a la izquierda.
-                if (it.sub == tr("Ahora", "Now")) Text(tr("Ahora", "Now"),
-                    Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(10.dp)).background(PANEL_ACCENT)
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF14203A))
+                    danger = it.danger, favorite = it.active, tag = it.sub?.takeIf { s -> s == tr("Ahora", "Now") })
             }
         }
     }

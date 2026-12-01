@@ -53,7 +53,8 @@ object Shelf {
  */
 @Composable
 fun Cartridge(thumb: ImageBitmap?, icon: ImageBitmap?, selected: Boolean, accent: Color, modifier: Modifier = Modifier,
-              height: Dp = 170.dp, closed: Boolean = false, oldest: Boolean = false, danger: Boolean = false, favorite: Boolean = false) {
+              height: Dp = 170.dp, closed: Boolean = false, oldest: Boolean = false, danger: Boolean = false, favorite: Boolean = false,
+              tag: String? = null) {
     // Sube y crece apenas, sin rebote (antes saltaba demasiado al pasar de una a otra).
     val lift by animateFloatAsState(if (selected) 1f else 0f, androidx.compose.animation.core.tween(160), label = "cartucho")
     val shape = RoundedCornerShape(22.dp)
@@ -79,7 +80,10 @@ fun Cartridge(thumb: ImageBitmap?, icon: ImageBitmap?, selected: Boolean, accent
             }
         }
         if (selected) Box(Modifier.matchParentSize().border(4.dp, Color.White, shape))
-        if (closed) Box(Modifier.align(Alignment.TopStart).padding(10.dp).size(30.dp).clip(RoundedCornerShape(15.dp))
+        // Una etiqueta arriba a la izquierda ("Ahora" en el selector), dentro del cartucho: sube y crece con él.
+        if (tag != null) Text(tag, Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(10.dp)).background(accent)
+            .padding(horizontal = 10.dp, vertical = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color(0xFF14203A))
+        if (closed && tag == null) Box(Modifier.align(Alignment.TopStart).padding(10.dp).size(30.dp).clip(RoundedCornerShape(15.dp))
             .background(Color.Black.copy(alpha = 0.7f)), contentAlignment = Alignment.Center) {
             Icon(DuoIcons.Moon, null, Modifier.size(18.dp), tint = Color.White)
         }
