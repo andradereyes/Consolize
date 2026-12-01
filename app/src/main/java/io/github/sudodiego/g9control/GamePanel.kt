@@ -797,8 +797,8 @@ class GamePanel(private val svc: AutoModeService) {
                 ThemeState.panelPinned = now; Prefs.setPanelPinned(svc, now)
                 UiSounds.play(svc, UiSounds.Kind.SELECT, panel = true)
                 // Que se note: un aviso corto (además de la chinche en la fila).
-                if (tile in now) toast(item.label, tr("Fijado en la primera pestaña", "Pinned to the first tab"), NoteKind.OK)
-                else toast(item.label, tr("Ya no está fijado", "Unpinned"), NoteKind.INFO)
+                if (tile in now) toast(tr("${item.label} en Fijados", "${item.label} pinned"), kind = NoteKind.OK)
+                else toast(tr("${item.label} fuera de Fijados", "${item.label} unpinned"), kind = NoteKind.INFO)
                 refresh()
                 // Si se quitó estando en "Fijados", se queda en esa pestaña (en la fila que ocupa su lugar).
                 val after = quickTabs(ui.items, ui.sub)
@@ -1037,7 +1037,7 @@ class GamePanel(private val svc: AutoModeService) {
         val name = RecentApps.label(svc, pkg)
         if (pkg == RaProxy.PACKAGE && RaProxy.activeNow == true) {
             toast(tr("Apágalo desde su app", "Turn it off from its app"),
-                tr("Toca Stop proxy (si no, los emuladores pierden los logros)", "Tap Stop proxy (otherwise emulators lose achievements)"))
+                tr("Toca Stop proxy", "Tap Stop proxy"))
             refresh(); return
         }
         // La app de ahora (primera ficha del selector): se cierra del todo con Shizuku y se vuelve al inicio de Android.
@@ -1061,7 +1061,7 @@ class GamePanel(private val svc: AutoModeService) {
         } else if (switcher) scope.launch(Dispatchers.IO) {
             // Sin Shizuku: que Android detenga sus procesos en segundo plano (es lo que se puede sin permisos especiales).
             runCatching { svc.getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(pkg) }
-        } else toast(tr("$name salió de recientes", "$name left recents"), tr("Sigue abierta: falta Shizuku para cerrarla", "Still running: Shizuku is needed to close it"))
+        } else toast(tr("$name sigue abierta (falta Shizuku)", "$name is still running (needs Shizuku)"))
         // En el selector, la selección sigue en la fila de las abiertas: en la que quedó en ese lugar (o la anterior, si
         // era la última). Antes saltaba a "Abrir otra app".
         val at = if (switcher) ui.items.filter { it.section == PanelRow.RECENT }.indexOfFirst { it.label == name } else -1
@@ -1207,8 +1207,7 @@ class GamePanel(private val svc: AutoModeService) {
                 // En un juego: también lo que hace Game Assistant al entrar a los juegos (apagarlo o no), y se avisa.
                 if (ZuiGame.inGame(svc) && SystemLevels.setAutoInGames(svc, !auto).isSuccess)
                     toast(if (!auto) tr("Brillo automático encendido", "Auto brightness on") else tr("Brillo automático apagado", "Auto brightness off"),
-                        if (!auto) tr("También en los juegos", "Also in games") else null,
-                        NoteKind.OK)
+                        kind = NoteKind.OK)
                 refresh()
             })
         }
@@ -1271,7 +1270,7 @@ class GamePanel(private val svc: AutoModeService) {
                     hide()
                     gaShownByUs = false
                     scope.launch {
-                        if (!ZuiGame.setHidden(true)) toast(tr("Game Assistant no se ocultó", "Game Assistant didn't hide"), tr("¿Shizuku está iniciado?", "Is Shizuku running?"), NoteKind.FAIL)
+                        if (!ZuiGame.setHidden(true)) toast(tr("Game Assistant no se ocultó", "Game Assistant didn't hide"), kind = NoteKind.FAIL)
                         else AutoRules.setGaHidden(svc, true)
                     }
                 })
@@ -1306,15 +1305,15 @@ class GamePanel(private val svc: AutoModeService) {
                 hide()
                 if (!isAuto && !bypassOn && hasAuto) {
                     svc.bypassToAuto()
-                    toast(tr("Bypass automático", "Automatic bypass"), tr("Se activa solo", "Turns on by itself"), NoteKind.OK)
+                    toast(tr("Bypass automático", "Automatic bypass"), kind = NoteKind.OK)
                     return@PanelItem
                 }
                 // Desde el automático, el primer toque siempre lo enciende (aunque ya lo estuviera: pasa a ser tuyo).
                 val want = if (isAuto) true else !bypassOn
                 scope.launch {
                     if (!ZuiBattery.setBypass(want)) toast(tr("El bypass no cambió", "Bypass didn't change"), kind = NoteKind.FAIL)
-                    else if (want) toast(tr("Bypass encendido", "Bypass on"), tr("No carga mientras esté enchufada", "No charging while plugged in"), NoteKind.OK)
-                    else toast(tr("Bypass apagado", "Bypass off"), tr("Vuelve a cargar", "Charging again"), NoteKind.OK)
+                    else if (want) toast(tr("Bypass encendido", "Bypass on"), kind = NoteKind.OK)
+                    else toast(tr("Bypass apagado", "Bypass off"), kind = NoteKind.OK)
                 }
             })
         }
@@ -1442,8 +1441,7 @@ class GamePanel(private val svc: AutoModeService) {
         addTile(PanelTile.MOUSE, PanelItem(tr("Mouse", "Mouse"), Icons.Outlined.Mouse, PanelRow.SCREEN, active = mouseOn,
             sub = if (mouseOn) tr("Encendido", "On") else tr("Apagado", "Off")) {
             hide(); svc.toggleMouse()
-            if (!mouseOn) toast(tr("Mouse encendido", "Mouse on"),
-                tr("Stick izq. mueve · A toca · Stick der. desplaza", "Left stick moves · A taps · Right stick scrolls"))
+            if (!mouseOn) toast(tr("Mouse encendido", "Mouse on"))
         })
         val mode = ModeSwitcher.detect()
         // Un solo mosaico para el modo del G9: dice el actual y pasa al siguiente (Android → X-Input → DS5 → Android).
@@ -1752,7 +1750,7 @@ class GamePanel(private val svc: AutoModeService) {
     fun toggleRecord() {
         hide()
         scope.launch {
-            if (shadowOn()) return@launch toast(tr("Apaga Shadow Rec primero", "Turn off Shadow Rec first"), tr("No graban los dos a la vez", "They can't record at the same time"), NoteKind.FAIL)
+            if (shadowOn()) return@launch toast(tr("Apaga Shadow Rec primero", "Turn off Shadow Rec first"), kind = NoteKind.FAIL)
             val was = recState()
             var why: String? = null
             val ok = covered(if (was == 1) tr("Parando la grabación", "Stopping the recording") else tr("Empezando a grabar", "Starting to record"),
@@ -1788,8 +1786,8 @@ class GamePanel(private val svc: AutoModeService) {
             }
             if (why != null) toast(tr("La grabación no partió", "Recording didn't start"), why, NoteKind.FAIL)
             else if (ok) {
-                if (was == 1) toast(tr("Grabación guardada", "Recording saved"), "Pictures/screenrecorder", NoteKind.OK)
-                else toast(tr("Grabando", "Recording"), tr("Guía + LT para terminar", "Guide + LT to stop"))
+                if (was == 1) toast(tr("Grabación guardada", "Recording saved"), kind = NoteKind.OK)
+                else toast(tr("Grabando", "Recording"))
             }
         }
     }
@@ -1812,7 +1810,7 @@ class GamePanel(private val svc: AutoModeService) {
                     val bb = b ?: run { msg = Note(tr("El clip no se guardó", "Clip not saved"), tr("No apareció el botón de Shadow Rec", "Shadow Rec's button didn't show up"), NoteKind.FAIL); return@withGa }
                     tapNode(bb)
                     ok = true
-                    msg = Note(tr("Clip guardado", "Clip saved"), "Movies/Highlight", NoteKind.OK)
+                    msg = Note(tr("Clip guardado", "Clip saved"), kind = NoteKind.OK)
                 }
                 ok
             }
@@ -1872,8 +1870,8 @@ class GamePanel(private val svc: AutoModeService) {
         var open = true
         repeat(9) { if (open) { delay(100); open = findNode(ZuiGame.PACKAGE, listOf("Clean RAM", "Screen shot")) != null } }
         if (open) swipe(bar, open = false)
-        return true to if (was) Note(tr("Shadow Rec apagado", "Shadow Rec off"), kind = NoteKind.OK)
-            else Note(tr("Shadow Rec grabando", "Shadow Rec recording"), tr("Guía + RT guarda el clip", "Guide + RT saves the clip"), NoteKind.OK)
+        return true to if (was) Note(tr("Grabación en segundo plano apagada", "Background recording off"), kind = NoteKind.OK)
+            else Note(tr("Grabando en segundo plano", "Recording in the background"), kind = NoteKind.OK)
     }
 
     /** Un aviso armado antes de mostrarlo (cuando se decide qué decir dentro de otra operación). */

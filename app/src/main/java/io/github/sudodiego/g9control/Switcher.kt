@@ -334,6 +334,7 @@ private val HINT_KEYS = setOf("A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", 
  * insignias redondas (A, X, B) con su palabra al lado. Lo que no empieza con un botón queda como texto. "A o B listo"
  * pone las dos insignias.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun ButtonHints(text: String, ink: Color, modifier: Modifier = Modifier, fontSize: Int = 14, compact: Boolean = false) {
     if (text.isBlank()) return
@@ -343,10 +344,16 @@ internal fun ButtonHints(text: String, ink: Color, modifier: Modifier = Modifier
         if (!compact) ps else ps.mapNotNull { p ->
             val w = p.trim().split(' ')
             val k = w.takeWhile { it in HINT_KEYS || it == "o" }
-            if (k.none { it in HINT_KEYS }) null else (k + w.drop(k.size).take(2)).joinToString(" ")
+            // Sin lo que va entre paréntesis ni combinaciones ("(Guía + RT)"): eso alargaba la línea y empujaba fuera
+            // de la vista a los demás botones.
+            // Una sola palabra por botón ("A Guardar", "X Fijar"): con cuatro botones, dos palabras ya no cabían.
+            val words = w.drop(k.size).takeWhile { !it.startsWith("(") && !it.contains('+') }.take(1)
+            if (k.none { it in HINT_KEYS }) null else (k + words).joinToString(" ")
         }
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (fontSize < 14) 12.dp else 18.dp)) {
+    // Si aun así no caben, pasan a una segunda línea (antes se salían por la derecha y no se veían).
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(if (fontSize < 14 || compact) 12.dp else 18.dp, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
         parts.forEach { part ->
             val words = part.trim().split(' ')
             val keys = mutableListOf<String>()
