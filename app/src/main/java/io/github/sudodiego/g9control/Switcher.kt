@@ -57,8 +57,13 @@ internal fun SwitcherStrip(ui: PanelUi, onPick: (Int) -> Unit, onOutside: () -> 
     if (lastRecent !in recent) lastRecent = recent.firstOrNull() ?: -1
     val onCards = ui.sel in recent
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }
-        .background(Brush.verticalGradient(listOf(Color(0xE60B0F18), Color(0xD9141A26), Color(0xEB0B0F18))))
         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onOutside() }) {
+        // La imagen de la app (si se pidió que se vea aquí) y encima el velo oscuro: más suave con imagen, para que se note.
+        val img = ThemeState.imageOnSwitcher && ThemeState.backgroundUri != null
+        if (img) SwitcherImage(Modifier.matchParentSize())
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+            if (img) listOf(Color(0xCC0B0F18), Color(0x99141A26), Color(0xD90B0F18))
+            else listOf(Color(0xE60B0F18), Color(0xD9141A26), Color(0xEB0B0F18)))))
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             TopStrip(ui, recent, lastRecent, onCards, onPick)
             if (ui.allApps) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { AllAppsGrid(ui, onPick) }

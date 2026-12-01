@@ -920,6 +920,11 @@ class MainActivity : ComponentActivity() {
         runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         Prefs.setBackgroundUri(this, uri.toString()); Prefs.setBackground(this, AppBackground.IMAGE)
         ThemeState.backgroundUri = uri.toString(); ThemeState.background = AppBackground.IMAGE
+        // Si la imagen se ve también en el panel, la nueva va allá también.
+        if (ThemeState.imageOnPanel) {
+            Prefs.setPanelUri(this, uri.toString()); Prefs.setPanelBackground(this, PanelBackground.IMAGE)
+            ThemeState.panelUri = uri.toString(); ThemeState.panelBackground = PanelBackground.IMAGE
+        }
     }
     fun pickBackground() = backgroundLauncher.launch(arrayOf("image/*"))
 

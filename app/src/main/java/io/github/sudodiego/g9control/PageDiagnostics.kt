@@ -101,6 +101,28 @@ fun DiagnosticsPage(s: AppState, a: MainActivity) {
                             ThemeState.backgroundBlur = it; Prefs.setBackgroundBlur(a, it)
                         }
                         SwitchRow(tr("Repetir el GIF", "Loop the GIF"), loop) { loop = it; ThemeState.backgroundLoop = it; Prefs.setBackgroundLoop(a, it) }
+                        // Óleo: pintada con pinceladas (también la del panel). Un GIF queda quieto, en su primer cuadro.
+                        SwitchRow(tr("Óleo", "Oil paint"), ThemeState.imageOil) { ThemeState.imageOil = it; Prefs.setImageOil(a, it) }
+                        // La misma imagen en otros lugares: la app siempre; el panel y el selector, si se marcan.
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(tr("Se ve en", "Shown in"), fontSize = 14.sp, modifier = Modifier.padding(end = 6.dp))
+                            FilterChip(true, {}, { Text("App") }, enabled = false)
+                            val onPanel = ThemeState.imageOnPanel
+                            FilterChip(onPanel, {
+                                val v = !onPanel
+                                ThemeState.imageOnPanel = v; Prefs.setImageOnPanel(a, v)
+                                val uri = ThemeState.backgroundUri
+                                if (v && uri != null) {
+                                    ThemeState.panelUri = uri; ThemeState.panelBackground = PanelBackground.IMAGE
+                                    Prefs.setPanelUri(a, uri); Prefs.setPanelBackground(a, PanelBackground.IMAGE)
+                                } else if (!v && ThemeState.panelUri == uri) {
+                                    ThemeState.panelBackground = PanelBackground.GRADIENT; Prefs.setPanelBackground(a, PanelBackground.GRADIENT)
+                                }
+                            }, { Text(tr("Panel", "Panel")) })
+                            FilterChip(ThemeState.imageOnSwitcher, {
+                                val v = !ThemeState.imageOnSwitcher; ThemeState.imageOnSwitcher = v; Prefs.setImageOnSwitcher(a, v)
+                            }, { Text(tr("Selector", "Switcher")) })
+                        }
                     }
                     if (ThemeState.background == AppBackground.WALLPAPER) {
                         SliderRow(tr("Oscurecer", "Dim"), ThemeState.backgroundDim, 0..100) {

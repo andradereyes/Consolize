@@ -127,11 +127,25 @@ internal fun GradientBackdrop(dark: Boolean, accent: Accent = ThemeState.appAcce
  */
 object ImageCache {
     private val map = mutableMapOf<String, Drawable>()
-    @Synchronized fun get(place: String, uri: String) = map["$place|$uri"]
-    @Synchronized private fun put(place: String, uri: String, d: Drawable) { map.keys.removeAll { it.startsWith("$place|") }; map["$place|$uri"] = d }
+    /** La clave lleva el óleo: al encenderlo o apagarlo se vuelve a decodificar. */
+    private fun key(uri: String) = if (ThemeState.imageOil) "$uri#oleo" else uri
+    @Synchronized fun get(place: String, uri: String) = map["$place|${key(uri)}"]
+    @Synchronized private fun put(place: String, uri: String, d: Drawable) { map.keys.removeAll { it.startsWith("$place|") }; map["$place|${key(uri)}"] = d }
     fun decode(ctx: android.content.Context, place: String, uri: String): Drawable? = get(place, uri)
-        ?: runCatching { ImageDecoder.decodeDrawable(ImageDecoder.createSource(ctx.contentResolver, Uri.parse(uri))) }.getOrNull()
-            ?.also { put(place, uri, it) }
+        ?: runCatching {
+            val src = ImageDecoder.createSource(ctx.contentResolver, Uri.parse(uri))
+            if (!ThemeState.imageOil) ImageDecoder.decodeDrawable(src)
+            else {
+                // Óleo: un cuadro fijo, achicado (el filtro es por píxel) y pintado con Kuwahara.
+                val bmp = ImageDecoder.decodeBitmap(src) { dec, info, _ ->
+                    dec.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    val s = info.size
+                    val k = (720f / maxOf(s.width, s.height)).coerceAtMost(1f)
+                    dec.setTargetSize((s.width * k).toInt().coerceAtLeast(1), (s.height * k).toInt().coerceAtLeast(1))
+                }
+                android.graphics.drawable.BitmapDrawable(ctx.resources, OilPaint.apply(bmp, 5))
+            }
+        }.getOrNull()?.also { put(place, uri, it) }
     fun preload(ctx: android.content.Context, place: String, uri: String) {
         if (get(place, uri) == null) Thread { decode(ctx.applicationContext, place, uri) }.start()
     }
@@ -145,8 +159,9 @@ object ImageCache {
 private fun ImageBackdrop(uri: String, blur: Int, loop: Boolean, dark: Boolean, place: String = "app",
                           fit: ImageFit = ImageFit.FILL, focus: Float = 0.5f) {
     val ctx = LocalContext.current
-    var drawable by remember(uri) { mutableStateOf(ImageCache.get(place, uri)) }
-    LaunchedEffect(uri) {
+    val oil = ThemeState.imageOil
+    var drawable by remember(uri, oil) { mutableStateOf(ImageCache.get(place, uri)) }
+    LaunchedEffect(uri, oil) {
         if (drawable == null) drawable = withContext(Dispatchers.IO) { ImageCache.decode(ctx, place, uri) }
     }
     Box(Modifier.fillMaxSize()) {
@@ -169,10 +184,28 @@ private fun ImageBackdrop(uri: String, blur: Int, loop: Boolean, dark: Boolean, 
 fun PanelImage(modifier: Modifier = Modifier, still: Boolean = false) {
     val ctx = LocalContext.current
     val uri = ThemeState.panelUri ?: return Box(modifier) { GradientBackdrop(true, ThemeState.panelAccent) }
-    var drawable by remember(uri) { mutableStateOf(ImageCache.get("banner", uri)) }
-    LaunchedEffect(uri) { if (drawable == null) drawable = withContext(Dispatchers.IO) { ImageCache.decode(ctx, "banner", uri) } }
+    val oil = ThemeState.imageOil
+    var drawable by remember(uri, oil) { mutableStateOf(ImageCache.get("banner", uri)) }
+    LaunchedEffect(uri, oil) { if (drawable == null) drawable = withContext(Dispatchers.IO) { ImageCache.decode(ctx, "banner", uri) } }
     val d = drawable ?: return Box(modifier) { GradientBackdrop(true, ThemeState.panelAccent) }
     DrawableImage(d, ThemeState.panelBlur, ThemeState.panelLoop, ThemeState.panelFit, ThemeState.panelFocus, modifier, still)
+}
+
+/**
+ * Detrás del selector de apps: la imagen de la app ("Se ve en → Selector"), bien desenfocada y oscurecida para que las
+ * fichas y los textos se lean. Sin imagen o sin pedirlo, nada (queda el degradado del selector).
+ */
+@Composable
+fun SwitcherImage(modifier: Modifier = Modifier) {
+    if (!ThemeState.imageOnSwitcher) return
+    val uri = ThemeState.backgroundUri ?: return
+    val ctx = LocalContext.current
+    val oil = ThemeState.imageOil
+    var drawable by remember(uri, oil) { mutableStateOf(ImageCache.get("switcher", uri)) }
+    LaunchedEffect(uri, oil) { if (drawable == null) drawable = withContext(Dispatchers.IO) { ImageCache.decode(ctx, "switcher", uri) } }
+    val d = drawable ?: return
+    // Con óleo, menos desenfoque: si no, se pierden las pinceladas.
+    DrawableImage(d, if (ThemeState.imageOil) 6 else maxOf(ThemeState.backgroundBlur, 30), ThemeState.backgroundLoop, ImageFit.FILL, 0.5f, modifier)
 }
 
 /**

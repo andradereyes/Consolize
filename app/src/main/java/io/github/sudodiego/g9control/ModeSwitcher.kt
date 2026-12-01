@@ -105,6 +105,13 @@ object Prefs {
     fun setBackgroundLoop(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("background_loop", v).apply()
     fun backgroundBlur(ctx: Context) = sp(ctx).getInt("background_blur", 24)
     fun setBackgroundBlur(ctx: Context, v: Int) = sp(ctx).edit().putInt("background_blur", v).apply()
+    /** La imagen de la app también en el panel y en el selector ("Se ve en"), y pintada como óleo. */
+    fun imageOnPanel(ctx: Context) = sp(ctx).getBoolean("image_on_panel", false)
+    fun setImageOnPanel(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("image_on_panel", v).apply()
+    fun imageOnSwitcher(ctx: Context) = sp(ctx).getBoolean("image_on_switcher", false)
+    fun setImageOnSwitcher(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("image_on_switcher", v).apply()
+    fun imageOil(ctx: Context) = sp(ctx).getBoolean("image_oil", false)
+    fun setImageOil(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("image_oil", v).apply()
     fun backgroundDim(ctx: Context) = sp(ctx).getInt("background_dim", 45)
     fun setBackgroundDim(ctx: Context, v: Int) = sp(ctx).edit().putInt("background_dim", v).apply()
 

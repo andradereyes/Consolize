@@ -194,6 +194,11 @@ object ThemeState {
     var backgroundUri by androidx.compose.runtime.mutableStateOf<String?>(null)
     var backgroundBlur by androidx.compose.runtime.mutableIntStateOf(24)
     var backgroundLoop by androidx.compose.runtime.mutableStateOf(true)
+    /** "Se ve en": la imagen de la app también de fondo del panel y del selector. */
+    var imageOnPanel by androidx.compose.runtime.mutableStateOf(false)
+    var imageOnSwitcher by androidx.compose.runtime.mutableStateOf(false)
+    /** Las imágenes de fondo pintadas como óleo (filtro de Kuwahara; un GIF queda en su primer cuadro). */
+    var imageOil by androidx.compose.runtime.mutableStateOf(false)
     var surfaces by androidx.compose.runtime.mutableStateOf(Surfaces.GLASS)
     var liquidParams by androidx.compose.runtime.mutableStateOf(LiquidParams())
     /** Con el fondo de pantalla: cuánto se oscurece (0..100) para que el texto se lea. No se puede desenfocar: la
@@ -262,6 +267,7 @@ object ThemeState {
     /** Lo elegido, desde la app o desde el servicio (el panel se puede abrir sin haber abierto la app). */
     fun load(ctx: android.content.Context) {
         theme = Prefs.theme(ctx); background = Prefs.background(ctx); backgroundUri = Prefs.backgroundUri(ctx)
+        imageOnPanel = Prefs.imageOnPanel(ctx); imageOnSwitcher = Prefs.imageOnSwitcher(ctx); imageOil = Prefs.imageOil(ctx)
         backgroundBlur = Prefs.backgroundBlur(ctx); backgroundLoop = Prefs.backgroundLoop(ctx); surfaces = Prefs.surfaces(ctx); liquidParams = Prefs.liquidParams(ctx); backgroundDim = Prefs.backgroundDim(ctx)
         panelBackground = Prefs.panelBackground(ctx); panelUri = Prefs.panelUri(ctx); panelBlur = Prefs.panelBlur(ctx); panelLoop = Prefs.panelLoop(ctx); panelFill = Prefs.panelFill(ctx); panelSee = Prefs.panelSee(ctx)
         panelShape = Prefs.panelShape(ctx); panelScale = Prefs.panelScale(ctx); panelTone = Prefs.panelTone(ctx); panelStyle = Prefs.panelStyle(ctx); panelFit = Prefs.panelFit(ctx); appAccent = Prefs.accent(ctx, "app"); panelClassic = Prefs.panelClassic(ctx); panelPauseDim = Prefs.panelPauseDim(ctx); panelFreeze = Prefs.panelFreeze(ctx); panelHidden = Prefs.panelHidden(ctx); cardTone = Prefs.cardTone(ctx); cardCustom = Prefs.cardCustom(ctx); halo = Prefs.halo(ctx); stripeBase = Prefs.stripeBase(ctx); stripeLine = Prefs.stripeLine(ctx); pattern = Prefs.pattern(ctx); overlay = Prefs.overlay(ctx); overlayLine = Prefs.overlayLine(ctx); backdropText = Prefs.backdropText(ctx); panelSections = Prefs.panelSections(ctx); panelTileOrder = Prefs.panelTileOrder(ctx); panelStatItems = Prefs.panelStatItems(ctx); panelLiquid = Prefs.panelLiquid(ctx); panelStats = Prefs.panelStats(ctx); previewUri = Prefs.previewUri(ctx); panelAccent = Prefs.accent(ctx, "panel"); panelHeader = Prefs.panelHeader(ctx); panelHeaderH = Prefs.panelHeaderH(ctx); panelSeeImage = Prefs.panelSeeImage(ctx); panelFade = Prefs.panelFade(ctx); panelFocus = Prefs.panelFocus(ctx)
