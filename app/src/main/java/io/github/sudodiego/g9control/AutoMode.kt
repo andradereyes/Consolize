@@ -557,6 +557,9 @@ class AutoModeService : AccessibilityService() {
         // cargador. ZUI tarda un momento en decidir si es juego.
         main.removeCallbacks(bypassCheck)
         main.postDelayed(bypassCheck, 3000)
+        // Shadow Rec al abrir un juego (si se pidió): después de que ZUI decide que es juego y el juego ya cargó.
+        main.removeCallbacks(shadowAutoCheck)
+        if (AutoRules.shadowAuto(this)) main.postDelayed(shadowAutoCheck, 6000)
         Log.d(TAG, "app al frente: $pkg (${event.className}), ventana $appWindowId, modo ${ModeSwitcher.detect()}, ZUI ${ZuiGame.sideBar(this)}")
         // Frecuencia de la pantalla elegida para esta app (o la de siempre).
         RefreshRate.applyFor(this, pkg)
@@ -609,6 +612,11 @@ class AutoModeService : AccessibilityService() {
      * Miniaturas sin tener que abrir el panel: la app al frente se captura sola (solo su ventana, Android 14+) a los 5 s
      * de llegar y cada minuto. Solo las que salen en recientes (no launchers ni esta app) y con la pantalla encendida.
      */
+    private val shadowAutoCheck = Runnable {
+        val on = getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
+        if (on && lastPackage != null && lastPackage != packageName && ZuiGame.inGame(this)) panel.autoShadow()
+    }
+
     private val thumbTick: Runnable = object : Runnable {
         override fun run() {
             val pkg = lastPackage ?: return

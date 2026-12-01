@@ -548,7 +548,7 @@ private fun HintBar(s: AppState) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         if (s.anyPad || s.padMode != null || s.connected) {
             val wide = LocalWide.current
-            val hints = if (s.capturing) listOf("B" to tr("Mantén 1 s para salir", "Hold 1 s to exit"))
+            val hints = s.hintOverride ?: if (s.capturing) listOf("B" to tr("Mantén 1 s para salir", "Hold 1 s to exit"))
             else if (s.editingMacro != null) listOf("A" to tr("Elegir", "Select"), "B" to tr("Cerrar macro", "Close macro"))
             else listOfNotNull("A" to tr("Elegir", "Select"),
                 // Corto: el aro de B ya dice que hay que mantener ("Mantén 2 s para salir" se cortaba).

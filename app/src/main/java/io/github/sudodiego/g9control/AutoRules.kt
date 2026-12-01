@@ -420,6 +420,9 @@ object AutoRules {
     /** Captura que sacó Android (botón de captura del control): el aviso abajo al centro, encima del toast de Android. */
     fun shotOverToast(ctx: Context) = sp(ctx).getBoolean("shot_over_toast", true)
     fun setShotOverToast(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("shot_over_toast", v).apply()
+    /** Encender Shadow Rec solo al abrir un juego (así solo hay que apagarlo). */
+    fun shadowAuto(ctx: Context) = sp(ctx).getBoolean("shadow_auto", false)
+    fun setShadowAuto(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("shadow_auto", v).apply()
     fun shotAnim(ctx: Context) = runCatching { NoticeAnim.valueOf(sp(ctx).getString("shot_anim", null)!!) }
         .getOrDefault(NoticeAnim.SLIDE)
     fun setShotAnim(ctx: Context, v: NoticeAnim) = sp(ctx).edit().putString("shot_anim", v.name).apply()

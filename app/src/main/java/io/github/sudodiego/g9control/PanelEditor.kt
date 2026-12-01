@@ -110,23 +110,24 @@ fun PanelEditor(onDone: () -> Unit) {
         if (i == j) return
         list.add(j, list.removeAt(i)); ThemeState.panelSections = list; Prefs.setPanelSections(ctx, list)
     }
+    // B: suelta lo tomado o sale del editor. Al cerrarse devuelve la acción de B que había (la de Ajustes, volver a la
+    // lista): antes la borraba y el siguiente B se saltaba un nivel y sacaba de la pantalla.
     DisposableEffect(Unit) {
+        val prev = s?.backOverride
         s?.backOverride = { if (picked != null || pickedSec != null) { picked = null; pickedSec = null } else onDone(); true }
-        onDispose { s?.backOverride = null }
+        onDispose { s?.backOverride = prev }
+    }
+    // Lo que hacen los botones va abajo, en la barra de la app (como en el resto), no arriba del editor.
+    val holding = picked != null || pickedSec != null
+    DisposableEffect(holding) {
+        s?.hintOverride = listOf("A" to if (holding) tr("Soltar", "Drop") else tr("Mover", "Move"), "Y" to tr("Ocultar", "Hide"), "B" to tr("Listo", "Done"))
+        onDispose { s?.hintOverride = null }
     }
 
     // Con el aspecto del panel de verdad (sus colores y su fondo), y las filas repartidas como en él.
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Arriba, qué se muestra (grupos enteros, mini monitor, % de batería); abajo, cada mosaico.
         (ctx as? MainActivity)?.let { PanelShowControls(it) }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
-            PadBadge("A", round = true); Spacer(Modifier.width(6.dp))
-            Text(if (picked != null || pickedSec != null) tr("Soltar", "Drop") else tr("Mover", "Move"), fontSize = 13.sp, color = c.onSurfaceVariant)
-            Spacer(Modifier.width(16.dp)); PadBadge("Y", round = true); Spacer(Modifier.width(6.dp))
-            Text(tr("Ocultar", "Hide"), fontSize = 13.sp, color = c.onSurfaceVariant)
-            Spacer(Modifier.width(16.dp)); PadBadge("B", round = true); Spacer(Modifier.width(6.dp))
-            Text(tr("Listo", "Done"), fontSize = 13.sp, color = c.onSurfaceVariant)
-        }
     // Detrás, lo mismo que el panel de verdad: su fondo (liso, degradado, imagen o transparente sobre el juego de muestra).
     Box(Modifier.clip(RoundedCornerShape(24.dp))) {
     // Con cabecera (la imagen arriba y el resto liso) o liso: el fondo liso del panel. Degradado o imagen de fondo: solo

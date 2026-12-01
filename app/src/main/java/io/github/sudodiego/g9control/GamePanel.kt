@@ -252,7 +252,8 @@ class GamePanel(private val svc: AutoModeService) {
         ui.page = { if (pageRecents(it)) poke() }
         ui.items = items()
         // Empieza arriba de todo (el brillo, si las barras van primero): así la tarjeta no se abre ya desplazada.
-        ui.sel = if (switcher) 0 else firstSel()   // el selector empieza en la última app (o en la primera de todas)
+        // El selector empieza en la app anterior (la segunda ficha; la primera es la de ahora): A cambia al tiro, como Alt-Tab.
+        ui.sel = if (switcher) (if (hereShown && ui.items.size > 1 && ui.items[1].section == PanelRow.RECENT) 1 else 0) else firstSel()
         header()
         if (view == null) { create(); UiSounds.play(svc, UiSounds.Kind.OPEN, panel = true) }
         svc.setPanelSticks(true)
@@ -308,6 +309,8 @@ class GamePanel(private val svc: AutoModeService) {
         scope.launch {
             val shot = screenshotDisplay() ?: return@launch
             withContext(Dispatchers.IO) { AppThumbs.save(svc, pkg, shot) }
+            // Con el selector abierto, la ficha de la app de ahora toma su imagen recién sacada.
+            if (switcher && isOpen && !allApps) { val sel = ui.sel; ui.items = items(); ui.sel = sel.coerceIn(0, (ui.items.size - 1).coerceAtLeast(0)) }
         }
     }
 
@@ -1008,6 +1011,19 @@ class GamePanel(private val svc: AutoModeService) {
                 tr("Toca Stop proxy. Si se cierra así, los emuladores quedan sin logros.", "Tap Stop proxy. Closed like this, emulators lose achievements."))
             refresh(); return
         }
+        // La app de ahora (primera ficha del selector): se cierra del todo con Shizuku y se vuelve al inicio de Android.
+        // Sin Shizuku no se puede cerrar la que está al frente: se avisa.
+        if (pkg == svc.foregroundApp) {
+            if (Shell.state != Shell.State.READY) {
+                toast(tr("Para cerrar la app de ahora hace falta Shizuku", "Closing the current app needs Shizuku"), kind = NoteKind.INFO)
+                refresh(); return
+            }
+            RecentApps.forget(svc, pkg)
+            hide()
+            svc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+            scope.launch { Memory.stop(svc, pkg) }
+            return
+        }
         RecentApps.forget(svc, pkg)
         // En el selector no hace falta el aviso: la tarjeta en rojo ya preguntó y la app desaparece de la fila.
         if (Shell.state == Shell.State.READY) {
@@ -1062,6 +1078,13 @@ class GamePanel(private val svc: AutoModeService) {
     /** Selector de apps mostrando "Todas las apps" (la cuadrícula completa); B vuelve a la fila corta. */
     private var allApps = false
 
+    /** El selector muestra como primera ficha la app de ahora. */
+    private var hereShown = false
+
+    /** Se abre desde el cajón (no un launcher ni una pantalla del sistema): puede ir como ficha en el selector. */
+    private fun launchableHere(pkg: String) = svc.packageManager.getLaunchIntentForPackage(pkg) != null && pkg != ZuiGame.PACKAGE &&
+        !pkg.startsWith("com.android.systemui")
+
     /** Una app para abrir en el selector: A la abre; Y la fija como favorita (o la quita), marcada con [PanelItem.active]. */
     private fun appItem(pkg: String) = PanelItem(RecentApps.label(svc, pkg), Icons.Outlined.Layers, PanelRow.MENU,
         appIcon = RecentApps.icon(svc, pkg), active = pkg in RecentApps.favorites(svc), pkg = pkg,
@@ -1108,6 +1131,17 @@ class GamePanel(private val svc: AutoModeService) {
         recentStart = recentStart.coerceIn(0, (recents.size - COLUMNS).coerceAtLeast(0))
         ui.recentInfo = if (recents.size > COLUMNS) tr("${recentStart + 1}–${minOf(recentStart + COLUMNS, recents.size)} de ${recents.size}",
             "${recentStart + 1}–${minOf(recentStart + COLUMNS, recents.size)} of ${recents.size}") else null
+        // En el selector, primero la app en la que estás (como en el modo Xbox: se ve achicada entre las demás y se puede
+        // cerrar o volver a ella); A vuelve a ella, X la cierra.
+        val here = svc.foregroundApp?.takeIf { switcher && it != svc.packageName && launchableHere(it) }
+        hereShown = here != null
+        if (here != null) {
+            val armed = closeArmed == here
+            add(PanelItem(RecentApps.label(svc, here), Icons.Outlined.Layers, PanelRow.RECENT,
+                active = here in RecentApps.favorites(svc), sub = tr("Ahora", "Now"), danger = armed,
+                appIcon = RecentApps.icon(svc, here), thumb = AppThumbs.get(svc, here), pkg = here,
+                alt = { closeRecent(here) }) { hide() })
+        }
         // En el selector van todas en una fila (se desplaza sola); en el panel, de a [COLUMNS].
         (if (switcher) recents else recents.drop(recentStart).take(COLUMNS)).forEach { pkg ->
             val armed = closeArmed == pkg
@@ -1127,10 +1161,7 @@ class GamePanel(private val svc: AutoModeService) {
             val launch = RecentApps.launchable(svc)
             val favs = RecentApps.favorites(svc).filter { it in launch && it !in skip }.take(SWITCHER_FAVS)
             favs.forEach { add(appItem(it)) }
-            if (favs.size < SWITCHER_FAVS) add(PanelItem(tr("Añadir", "Add"), Icons.Outlined.Add, PanelRow.MENU) {
-                openAllApps()
-            })
-            // Sin un ícono "Todas las apps" aquí: está en la barra de abajo (LB/RB) y repetirlo sobraba.
+            // Sin "Añadir" ni "Todas las apps" aquí: las dos llevaban a lo mismo que RB en la barra de abajo.
             return@buildList
         }
         // Arriba, brillo y volumen como barras (se arrastran con el dedo o se ajustan con A y ← →).
@@ -1758,6 +1789,19 @@ class GamePanel(private val svc: AutoModeService) {
                 ok
             }
             msg?.let { toast(it.title, it.line, it.kind) }
+        }
+    }
+
+    /**
+     * "Shadow Rec al abrir un juego": lo enciende solo si todavía no está grabando (así solo hay que apagarlo).
+     * No interrumpe si el panel está abierto o ya se está haciendo otra cosa sobre Game Assistant.
+     */
+    fun autoShadow() {
+        scope.launch {
+            readShadow()
+            if (isOpen || perfBusy || !ZuiGame.inGame(svc) || shadowOn()) return@launch
+            android.util.Log.i("G9Auto", "Shadow Rec automático: encendiendo")
+            shadowToggle()
         }
     }
 

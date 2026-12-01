@@ -392,6 +392,8 @@ private fun GamePanelSettings(s: AppState, a: MainActivity) {
                 // "Cualquier captura": también las de Android (pide el permiso de fotos).
                 SwitchTile(Icons.Outlined.Screenshot, tr("Con cualquier captura", "Any screenshot"), s.anyShot, sub = tr("También las de Android", "Android's too")) { a.setAnyShot(it) }
                 SwitchTile(Icons.Outlined.Layers, tr("Encima del de Android", "Over Android's"), overToast, sub = tr("Tapa el aviso de captura del sistema", "Covers the system's screenshot notice")) { overToast = it; AutoRules.setShotOverToast(a, it) }
+                var shadowAuto by remember { mutableStateOf(AutoRules.shadowAuto(a)) }
+                SwitchTile(Icons.Outlined.History, tr("Shadow Rec al jugar", "Shadow Rec when playing"), shadowAuto, sub = tr("Se enciende al abrir un juego", "Turns on when a game opens")) { shadowAuto = it; AutoRules.setShadowAuto(a, it) }
             }
             // Grabación: los atajos dibujados (los maneja el panel) y la calidad de Shadow Rec, en una línea.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -67,6 +67,10 @@ internal fun SwitcherStrip(ui: PanelUi, onPick: (Int) -> Unit, onOutside: () -> 
                 ShelfRow(ui, recent, onPick)
                 // Debajo de las abiertas, las favoritas (más chicas), para abrir otra.
                 if (apps.isNotEmpty()) { Spacer(Modifier.height(26.dp)); AppsRow(ui, apps, onPick) }
+                else {
+                    Spacer(Modifier.height(30.dp))
+                    ButtonHints(tr("Y Fija tus favoritas aquí", "Y Pin your favorites here"), Color.White.copy(alpha = 0.55f), fontSize = 15)
+                }
             }
             BottomBar(ui, onCards)
         }
@@ -100,9 +104,25 @@ private fun ShelfRow(ui: PanelUi, recent: List<Int>, onPick: (Int) -> Unit) {
     val oldest = recent.lastOrNull { ui.items[it].pkg !in ui.closed }.takeIf { p.level != Memory.Level.OK && recent.size > 1 }
     val sel = ui.items.getOrNull(ui.sel)?.takeIf { ui.sel in recent }
     // Sin ranuras vacías aquí (no se puede hacer nada con ellas): la memoria se avisa abajo solo si queda poca.
-    Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Bottom,
-        modifier = Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 40.dp, vertical = 18.dp)) {
-        recent.forEach { i ->
+    // Una fila perezosa que solo se mueve cuando la elegida queda fuera de la vista (antes seguía corriéndose a la
+    // derecha con cada paso). Si caben todas, quedan al centro.
+    val row = androidx.compose.foundation.lazy.rememberLazyListState()
+    val pos = recent.indexOf(ui.sel)
+    LaunchedEffect(pos) {
+        if (pos < 0) return@LaunchedEffect
+        val info = row.layoutInfo
+        val vis = info.visibleItemsInfo
+        val full = vis.filter { it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset }.map { it.index }
+        if (pos !in full) runCatching {
+            if (pos < (full.firstOrNull() ?: 0)) row.animateScrollToItem(pos)
+            else row.animateScrollToItem((pos - (full.size - 1).coerceAtLeast(0)).coerceAtLeast(0))
+        }
+    }
+    androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), state = row,
+        horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.Bottom,
+        contentPadding = PaddingValues(horizontal = 40.dp, vertical = 18.dp)) {
+        items(recent.size) { k ->
+            val i = recent[k]
             val it = ui.items[i]
             Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPick(i) }) {
                 Cartridge(it.thumb, it.appIcon, i == ui.sel, PANEL_ACCENT, height = 150.dp, closed = it.pkg in ui.closed, oldest = i == oldest,
@@ -225,8 +245,8 @@ private fun BottomBar(ui: PanelUi, onCards: Boolean) {
     // lo que hacen los botones donde está el foco. La memoria la dicen las ranuras del estante (sin barra con frase).
     // Tres partes que no se pisan: un espacio igual a cada lado de las secciones (así quedan al centro) y los botones en
     // el de la derecha, que se achican si no caben (antes iban encima de la barra de secciones).
+    // Las secciones a la izquierda y los botones con todo el resto del ancho (al centro, la B quedaba cortada).
     Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(Modifier.weight(1f))
         Row(Modifier.clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.14f)).padding(8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             KeyChip("LB")
@@ -240,13 +260,13 @@ private fun BottomBar(ui: PanelUi, onCards: Boolean) {
         }
         // Según lo elegido: Y (favorita) solo sobre una app, no sobre "Añadir".
         val cur = ui.items.getOrNull(ui.sel)
-        val fav = if (cur?.pkg != null) (if (cur.active) tr(" · Y quitar", " · Y remove") else tr(" · Y favorita", " · Y favorite")) else ""
+        val fav = if (cur?.pkg != null) (if (cur.active) tr(" · Y quitar", " · Y unpin") else tr(" · Y fijar", " · Y pin")) else ""
         Box(Modifier.weight(1f).padding(start = 20.dp), contentAlignment = Alignment.CenterEnd) {
             ButtonHints(when {
                 cur?.danger == true -> tr("X cerrar · B no", "X close · B no")
                 ui.allApps -> tr("A abrir", "A open") + fav + tr(" · B volver", " · B back")
-                onCards -> tr("A volver · X cerrar", "A resume · X close") + fav + tr(" · B al juego", " · B to the game")
-                else -> tr("A abrir", "A open") + fav + tr(" · B al juego", " · B to the game")
+                onCards -> tr("A volver · X cerrar", "A resume · X close") + fav + tr(" · B salir", " · B exit")
+                else -> tr("A abrir", "A open") + fav + tr(" · B salir", " · B exit")
             }, Color.White, fontSize = 15)
         }
     }

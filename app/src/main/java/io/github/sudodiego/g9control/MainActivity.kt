@@ -1164,6 +1164,8 @@ class AppState {
     var closeDetail: (() -> Unit)? = null
     /** Un paso de B que resuelve la pantalla misma (en Más, de una opción a su tema); true si lo hizo. */
     var backOverride: (() -> Boolean)? = null
+    /** Pistas de botones propias de lo abierto (el editor de mosaicos): reemplazan a las de siempre en la barra de abajo. */
+    var hintOverride by mutableStateOf<List<Pair<String, String>>?>(null)
     /** El tema elegido en Más (se recuerda al volver de una opción). */
     var moreCat by mutableStateOf(0)
     /** El tema abierto en Más (su menú encima); null = ninguno. Sigue abierto al volver de una opción. */

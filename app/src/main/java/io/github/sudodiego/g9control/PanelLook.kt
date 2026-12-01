@@ -558,18 +558,27 @@ private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Uni
                     Box(Modifier.matchParentSize().background(androidx.compose.ui.graphics.Brush.verticalGradient(
                         0f to Color.Black.copy(alpha = 0.35f), 0.45f to Color.Transparent, 1f to PANEL_BG)))
                 }
-                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 16.dp), verticalAlignment = Alignment.Top) {
                     val ink = if (ui.sub) PANEL_FG else Color.White
+                    // El nombre se corta con "…" y deja aire antes de la batería (un nombre largo llegaba hasta el %).
                     Text(ui.title, color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (!ui.sub) {
-                        if (ui.battery >= 0) {
-                            BatteryGlyph(ui.battery, ui.charging, ui.bypass, ui.held, ink = Color.White); Spacer(Modifier.width(6.dp))
-                            // El % solo si se quiere (Ajustes → Panel de juego → Qué se muestra).
-                            if (ui.batteryPct) { Text("${ui.battery} %", color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1); Spacer(Modifier.width(12.dp)) }
-                            else Spacer(Modifier.width(4.dp))
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, softWrap = false,
+                        modifier = Modifier.weight(1f).padding(end = 14.dp))
+                    if (!ui.sub) Column(horizontalAlignment = Alignment.End) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (ui.battery >= 0) {
+                                BatteryGlyph(ui.battery, ui.charging, ui.bypass, ui.held, ink = Color.White); Spacer(Modifier.width(6.dp))
+                                // El % solo si se quiere (Ajustes → Panel de juego → Qué se muestra).
+                                if (ui.batteryPct) { Text("${ui.battery} %", color = ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1); Spacer(Modifier.width(12.dp)) }
+                                else Spacer(Modifier.width(4.dp))
+                            }
+                            Text(ui.clock, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                         }
-                        Text(ui.clock, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        // Cuánto queda (o cuánto falta para llenarse), chico debajo de la batería.
+                        ui.chargeLeft?.let {
+                            Spacer(Modifier.height(2.dp))
+                            Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -636,10 +645,15 @@ private fun QuickRow(item: PanelItem, selected: Boolean, editing: Boolean, onCli
         if (item.level != null) {
             // Brillo, volumen: la barra ocupa la fila (A entra y ← → la mueven; con el dedo se arrastra). Con el brillo
             // automático, Android no dice el nivel real (el ajuste guardado queda bajo y la barra se iba al mínimo): la
-            // barra se atenúa y dice "Auto"; moverla apaga el automático.
+            // barra lleva al lado una pastilla "Auto" (sin atenuarla: atenuada parecía que no se podía mover); moverla
+            // apaga el automático y la pastilla se va.
             val auto = item.sub?.startsWith("Auto") == true
-            QuickSlider(item.level, Modifier.weight(1f).graphicsLayer { alpha = if (auto) 0.4f else 1f }, onSet)
-            if (auto) { Spacer(Modifier.width(10.dp)); Text("Auto", color = PANEL_MUTED, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+            QuickSlider(item.level, Modifier.weight(1f), onSet)
+            if (auto) {
+                Spacer(Modifier.width(10.dp))
+                Text("Auto", Modifier.clip(RoundedCornerShape(10.dp)).background(PANEL_ACCENT.copy(alpha = 0.22f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp), color = PANEL_FG, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
         } else {
             Text(item.label, color = PANEL_FG.copy(alpha = if (item.enabled) 1f else 0.5f), fontSize = 17.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
