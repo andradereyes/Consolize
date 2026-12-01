@@ -259,6 +259,7 @@ class GamePanel(private val svc: AutoModeService) {
         // El selector empieza en la app anterior (la segunda ficha; la primera es la de ahora): A cambia al tiro, como Alt-Tab.
         // En el selector, elegida la app de ahora (la primera ficha).
         ui.sel = if (switcher) 0 else firstSel()
+        ui.tab = 0   // el panel lateral abre en "Fijados"
         header()
         if (view == null) { create(); UiSounds.play(svc, UiSounds.Kind.OPEN, panel = true) }
         svc.setPanelSticks(true)
@@ -780,9 +781,25 @@ class GamePanel(private val svc: AutoModeService) {
         if (ThemeState.panelSide && !switcher && (e.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || e.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
             if (e.repeatCount == 0) {
                 val tabs = quickTabs(ui.items, ui.sub)
-                val t = tabs.indexOfFirst { ui.sel in it }.coerceAtLeast(0)
+                val t = quickTabOf(ui, tabs)
                 val n = (t + if (e.keyCode == KeyEvent.KEYCODE_BUTTON_R1) 1 else -1).coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
-                if (n != t) { ui.sel = tabs[n].first(); ui.editing = false; UiSounds.play(svc, UiSounds.Kind.TAB, panel = true) }
+                if (n != t) { ui.tab = n; ui.sel = tabs[n].first(); ui.editing = false; UiSounds.play(svc, UiSounds.Kind.TAB, panel = true) }
+            }
+            return true
+        }
+        // Panel lateral: X fija o quita lo elegido de la primera pestaña ("Fijados").
+        if (ThemeState.panelSide && !switcher && !ui.sub && !ui.onTabs && e.keyCode == KeyEvent.KEYCODE_BUTTON_X) {
+            if (e.repeatCount == 0) item?.takeIf { it.pinnable() }?.tile?.let { tile ->
+                val before = quickTabs(ui.items, ui.sub)
+                val t = quickTabOf(ui, before)
+                val p = before.getOrNull(t)?.indexOf(ui.sel) ?: 0
+                val now = ThemeState.panelPinned.let { if (tile in it) it - tile else it + tile }
+                ThemeState.panelPinned = now; Prefs.setPanelPinned(svc, now)
+                UiSounds.play(svc, UiSounds.Kind.SELECT, panel = true)
+                refresh()
+                // Si se quitó estando en "Fijados", se queda en esa pestaña (en la fila que ocupa su lugar).
+                val after = quickTabs(ui.items, ui.sub)
+                after.getOrNull(t)?.takeIf { ui.sel !in it && it.isNotEmpty() }?.let { ui.tab = t; ui.sel = it[p.coerceIn(0, it.size - 1)] }
             }
             return true
         }
@@ -909,10 +926,10 @@ class GamePanel(private val svc: AutoModeService) {
         // con barra y botón (brillo y brillo automático), ← → pasan entre los dos.
         if (ThemeState.panelSide && !switcher) {
             val tabs = quickTabs(ui.items, ui.sub)
-            val t = tabs.indexOfFirst { ui.sel in it }.coerceAtLeast(0)
+            val t = quickTabOf(ui, tabs)
             val rows = tabs.getOrNull(t) ?: return
             if (ui.onTabs) {
-                if (dy != 0) tabs.getOrNull(t + dy)?.let { ui.sel = it.first() }
+                if (dy != 0) tabs.getOrNull(t + dy)?.let { ui.tab = t + dy; ui.sel = it.first() }
                 else if (dx > 0) ui.onTabs = false
                 return
             }

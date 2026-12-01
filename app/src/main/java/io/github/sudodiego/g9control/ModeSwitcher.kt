@@ -105,6 +105,10 @@ object Prefs {
     fun setBackgroundLoop(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("background_loop", v).apply()
     fun backgroundBlur(ctx: Context) = sp(ctx).getInt("background_blur", 24)
     fun setBackgroundBlur(ctx: Context, v: Int) = sp(ctx).edit().putInt("background_blur", v).apply()
+    /** Panel lateral: lo fijado en la primera pestaña (con X). La primera vez: captura, Shadow Rec y rendimiento. */
+    internal fun panelPinned(ctx: Context): Set<PanelTile> = (sp(ctx).getStringSet("panel_pinned", null) ?: setOf("SHOT", "SHADOW", "PERFORMANCE"))
+        .mapNotNull { runCatching { PanelTile.valueOf(it) }.getOrNull() }.toSet()
+    internal fun setPanelPinned(ctx: Context, v: Set<PanelTile>) = sp(ctx).edit().putStringSet("panel_pinned", v.map { it.name }.toSet()).apply()
     /** La imagen de la app también en el panel y en el selector ("Se ve en"), y pintada como óleo. */
     fun imageOnPanel(ctx: Context) = sp(ctx).getBoolean("image_on_panel", false)
     fun setImageOnPanel(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("image_on_panel", v).apply()

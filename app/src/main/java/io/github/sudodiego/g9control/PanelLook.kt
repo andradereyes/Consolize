@@ -349,7 +349,8 @@ internal fun panelDims(ctx: android.content.Context): PanelDims {
     val tileW = minOf(172f, maxTile).dp
     val width = tileW * cols + GAP * (cols - 1) + CARD_PAD * 2
     // Lateral: dos mosaicos de ancho y alto completo (la ventana ocupa el alto).
-    if (ThemeState.panelSide) return PanelDims(2, 172.dp, 172.dp * 2 + GAP + CARD_PAD * 2, null)
+    // Más ancho que antes: el riel de pestañas lleva sus nombres (+80 dp).
+    if (ThemeState.panelSide) return PanelDims(2, 172.dp, 172.dp * 2 + GAP + CARD_PAD * 2 + 80.dp, null)
     val height = shape.ratio?.let { minOf(width.value / it, screenH * 0.92f).dp }
     return PanelDims(cols, tileW, width, height)
 }
@@ -504,11 +505,35 @@ private fun SidePanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Unit
  * Las pestañas del panel lateral (índices de [items] por pestaña): lo rápido (brillo, volumen y lo del juego), pantalla y
  * conexión, recientes y Android. Solo las que tienen algo. En un submenú, una sola con todo.
  */
-internal fun quickTabs(items: List<PanelItem>, sub: Boolean): List<List<Int>> {
-    if (sub) return listOf(items.indices.toList())
-    val groups = listOf(setOf(PanelRow.SLIDER, PanelRow.GAME), setOf(PanelRow.SCREEN), setOf(PanelRow.RECENT), setOf(PanelRow.SYSTEM, PanelRow.MENU))
-    return groups.map { g -> items.indices.filter { items[it].section in g } }.filter { it.isNotEmpty() }
+internal fun quickTabs(items: List<PanelItem>, sub: Boolean): List<List<Int>> = quickTabsMeta(items, sub).map { it.second }
+
+/** Qué es cada pestaña del panel lateral (su nombre y su ícono en el riel). */
+internal enum class QuickTab { PINNED, GAME, SCREEN, RECENT, SYSTEM, SUB }
+
+/**
+ * Primero "Fijados": el brillo, el volumen y lo que se fijó con X desde cualquier pestaña (así lo que más se usa está
+ * siempre en el mismo lugar; también sigue en su pestaña). Después Juego, Pantalla, Recientes y Sistema. Solo las que
+ * tienen algo. En un submenú, una sola con todo.
+ */
+internal fun quickTabsMeta(items: List<PanelItem>, sub: Boolean): List<Pair<QuickTab, List<Int>>> {
+    if (sub) return listOf(QuickTab.SUB to items.indices.toList())
+    val pinned = ThemeState.panelPinned
+    val first = items.indices.filter { items[it].section == PanelRow.SLIDER || (items[it].tile in pinned && items[it].section != PanelRow.RECENT) }
+    val groups = listOf(QuickTab.GAME to setOf(PanelRow.GAME), QuickTab.SCREEN to setOf(PanelRow.SCREEN),
+        QuickTab.RECENT to setOf(PanelRow.RECENT), QuickTab.SYSTEM to setOf(PanelRow.SYSTEM, PanelRow.MENU))
+    return (listOf(QuickTab.PINNED to first) + groups.map { (k, g) -> k to items.indices.filter { items[it].section in g } })
+        .filter { it.second.isNotEmpty() }
 }
+
+/**
+ * La pestaña abierta: la que se eligió ([PanelUi.tab]) si la fila elegida está en ella (lo fijado está en dos), o la
+ * primera que la tenga.
+ */
+internal fun quickTabOf(ui: PanelUi, tabs: List<List<Int>>): Int =
+    ui.tab.takeIf { it in tabs.indices && ui.sel in tabs[it] } ?: tabs.indexOfFirst { ui.sel in it }.coerceAtLeast(0)
+
+/** ¿Se puede fijar en "Fijados"? (lo que tiene mosaico; no las barras ni las recientes, que van solas). */
+internal fun PanelItem.pinnable() = tile != null && section != PanelRow.SLIDER && section != PanelRow.RECENT
 
 /**
  * Las líneas de una pestaña: casi siempre una fila por ítem, pero una barra (brillo, volumen) y el botón que la sigue
@@ -523,12 +548,22 @@ internal fun quickLines(items: List<PanelItem>, tab: List<Int>): List<List<Int>>
     }
 }
 
-/** El ícono de cada pestaña (en el orden de [quickTabs]). */
-private fun quickTabIcon(items: List<PanelItem>, tab: List<Int>): ImageVector = when (items.getOrNull(tab.firstOrNull() ?: -1)?.section) {
-    PanelRow.SLIDER, PanelRow.GAME -> DuoIcons.Sliders
-    PanelRow.SCREEN -> DuoIcons.Tablet
-    PanelRow.RECENT -> DuoIcons.Layers
-    else -> DuoIcons.Home
+/** El ícono y el nombre de cada pestaña. */
+private fun quickTabIcon(k: QuickTab): ImageVector = when (k) {
+    QuickTab.PINNED -> DuoIcons.Pin
+    QuickTab.GAME -> DuoIcons.Pad
+    QuickTab.SCREEN -> DuoIcons.Tablet
+    QuickTab.RECENT -> DuoIcons.Layers
+    QuickTab.SYSTEM -> DuoIcons.Home
+    QuickTab.SUB -> DuoIcons.Sliders
+}
+private fun quickTabName(k: QuickTab): String = when (k) {
+    QuickTab.PINNED -> tr("Fijados", "Pinned")
+    QuickTab.GAME -> tr("Juego", "Game")
+    QuickTab.SCREEN -> tr("Pantalla", "Screen")
+    QuickTab.RECENT -> tr("Recientes", "Recent")
+    QuickTab.SYSTEM -> tr("Sistema", "System")
+    QuickTab.SUB -> ""
 }
 
 /**
@@ -542,8 +577,9 @@ private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Uni
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val dims = panelDims(ctx)
     val shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
-    val tabs = quickTabs(ui.items, ui.sub)
-    val cur = tabs.indexOfFirst { ui.sel in it }.takeIf { it >= 0 } ?: ui.tab.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+    val meta = quickTabsMeta(ui.items, ui.sub)
+    val tabs = meta.map { it.second }
+    val cur = quickTabOf(ui, tabs)
     if (ui.tab != cur) ui.tab = cur
     val rows = tabs.getOrNull(cur).orEmpty()
     val scroll = androidx.compose.foundation.rememberScrollState()
@@ -586,16 +622,23 @@ private fun QuickPanelCard(ui: PanelUi, modifier: Modifier, onPick: (Int) -> Uni
             if (!ui.sub && ui.stats) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 8.dp)) { PanelStats() }
             Row(Modifier.weight(1f).fillMaxWidth()) {
                 // Pestañas: íconos en pastillas; la abierta, rellena del acento. LB arriba y RB abajo: con ellos se cambian.
-                if (tabs.size > 1) Column(Modifier.width(70.dp).fillMaxHeight().background(Color.Black.copy(alpha = if (light) 0.04f else 0.18f))
-                    .padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Cada pestaña con su ícono y su nombre (antes solo el ícono y costaba acordarse dónde estaba cada cosa).
+                if (tabs.size > 1) Column(Modifier.width(150.dp).fillMaxHeight().background(Color.Black.copy(alpha = if (light) 0.04f else 0.18f))
+                    .padding(horizontal = 8.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     KeyBadge("LB")
-                    tabs.forEachIndexed { t, idx ->
+                    meta.forEachIndexed { t, (kind, idx) ->
                         val on = t == cur
+                        val shape = RoundedCornerShape(16.dp)
                         // Con el foco en las pestañas (← desde la lista), la abierta lleva además un aro.
-                        Box(Modifier.size(50.dp).clip(RoundedCornerShape(18.dp)).background(if (on) PANEL_ACCENT else Color.Transparent)
-                            .then(if (on && ui.onTabs) Modifier.border(3.dp, PANEL_FG, RoundedCornerShape(18.dp)) else Modifier)
-                            .clickable { idx.firstOrNull()?.let { ui.sel = it } }, contentAlignment = Alignment.Center) {
-                            Icon(quickTabIcon(ui.items, idx), null, Modifier.size(26.dp), tint = if (on) ON_TILE_ON else PANEL_MUTED)
+                        Row(Modifier.fillMaxWidth().height(46.dp).clip(shape).background(if (on) PANEL_ACCENT else Color.Transparent)
+                            .then(if (on && ui.onTabs) Modifier.border(3.dp, PANEL_FG, shape) else Modifier)
+                            .clickable { idx.firstOrNull()?.let { ui.tab = t; ui.sel = it } }.padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Icon(quickTabIcon(kind), null, Modifier.size(22.dp), tint = if (on) ON_TILE_ON else PANEL_MUTED)
+                            Spacer(Modifier.width(10.dp))
+                            Text(quickTabName(kind), color = if (on) ON_TILE_ON else PANEL_MUTED, fontSize = 15.sp,
+                                fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
                     }
                     KeyBadge("RB")
@@ -631,12 +674,13 @@ private fun QuickRow(item: PanelItem, selected: Boolean, editing: Boolean, onCli
     // La elegida se trae a la vista (antes la lista no seguía al cursor y la última de una pestaña quedaba cortada).
     val bring = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
     LaunchedEffect(selected) { if (selected) runCatching { bring.bringIntoView() } }
-    Row(Modifier.fillMaxWidth().height(58.dp).bringIntoViewRequester(bring).clip(shape)
+    // Filas un poco más bajas (antes 58): caben más sin bajar.
+    Row(Modifier.fillMaxWidth().height(50.dp).bringIntoViewRequester(bring).clip(shape)
         .background(if (selected) PANEL_FG.copy(alpha = 0.08f) else Color.Transparent)
         .then(if (selected) Modifier.border(if (editing) 3.dp else 2.5.dp, edge, shape) else Modifier)
         .clickable(enabled = item.enabled, onClick = onClick).padding(start = 8.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(if (item.active) PANEL_ACCENT else PANEL_FG.copy(alpha = 0.08f)),
+        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(if (item.active) PANEL_ACCENT else PANEL_FG.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center) {
             if (item.appIcon != null) androidx.compose.foundation.Image(item.appIcon, null, Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)))
             else Icon(DuoIcons.duo(item.icon), null, Modifier.size(24.dp), tint = if (item.active) ON_TILE_ON else PANEL_FG)
@@ -658,6 +702,10 @@ private fun QuickRow(item: PanelItem, selected: Boolean, editing: Boolean, onCli
             Text(item.label, color = PANEL_FG.copy(alpha = if (item.enabled) 1f else 0.5f), fontSize = 17.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             // El valor solo si es corto y es un estado (no las combinaciones tipo "Guía + LT": esas van en la línea de abajo).
+            // Fijado: una chinche chica al lado del estado.
+            if (item.pinnable() && item.tile in ThemeState.panelPinned) {
+                Icon(DuoIcons.Pin, null, Modifier.size(15.dp), tint = PANEL_MUTED); Spacer(Modifier.width(8.dp))
+            }
             val value = item.sub?.takeIf { it.length <= 16 && '+' !in it && !item.danger }
             if (value != null) Text(value, color = PANEL_MUTED, fontSize = 15.sp, maxLines = 1)
             else if (item.danger) Text(item.sub.orEmpty(), color = Color(0xFFE5484D), fontSize = 14.sp, maxLines = 1)
@@ -830,15 +878,19 @@ private fun PanelGrid(ui: PanelUi, fixed: Boolean, modifier: Modifier, onPick: (
 private fun PanelFooter(ui: PanelUi, modifier: Modifier, compact: Boolean = false) {
     // Los botones dibujados (como la barra de abajo de la app), no escritos: "A elegir · B cerrar" → insignias A y B.
     // [compact] (panel lateral): solo los botones con una o dos palabras; las frases largas se cortaban.
+    // Panel lateral: X fija o quita lo elegido de "Fijados".
+    val cur = ui.items.getOrNull(ui.sel)
+    val pin = if (compact && !ui.onTabs && !ui.editing && !ui.sub && cur?.pinnable() == true)
+        (if (cur.tile in ThemeState.panelPinned) tr(" · X quitar", " · X unpin") else tr(" · X fijar", " · X pin")) else ""
     ButtonHints(
-        if (ui.onTabs) tr("A entrar · B cerrar", "A enter · B close")
+        (if (ui.onTabs) tr("A entrar · B cerrar", "A enter · B close")
         else ui.items.getOrNull(ui.sel)?.takeIf { ui.editing }?.hint
             ?: ui.items.getOrNull(ui.sel)?.takeIf { !ui.sub }?.foot
             // En el selector de apps (encabezado corto) va lo suyo: X cierra, no Y.
             ?: ui.items.getOrNull(ui.sel)?.takeIf { it.section == PanelRow.RECENT && !ui.sub }?.let {
                 tr("A volver · Y cerrar · B salir", "A resume · Y close · B exit") }
             ?: ui.footer ?: if (ui.sub) tr("A elegir · B volver", "A select · B back")
-            else tr("A elegir · B cerrar", "A select · B close"),
+            else tr("A elegir · B cerrar", "A select · B close")) + pin,
         PANEL_FG, modifier, fontSize = if (compact) 14 else 12, compact = compact)
 }
 

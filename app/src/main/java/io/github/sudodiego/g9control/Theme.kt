@@ -226,6 +226,8 @@ object ThemeState {
     /** Congelar el juego al abrir el panel, con cualquier fondo (con "Juego en pausa" siempre). */
     var panelFreeze by androidx.compose.runtime.mutableStateOf(false)
     internal var panelHidden by androidx.compose.runtime.mutableStateOf(emptySet<PanelTile>())
+    /** Panel lateral: lo fijado en la primera pestaña. */
+    internal var panelPinned by androidx.compose.runtime.mutableStateOf(emptySet<PanelTile>())
     var cardTone by androidx.compose.runtime.mutableStateOf(CardTone.NIGHT)
     var cardCustom by androidx.compose.runtime.mutableLongStateOf(0xFF2A3B4F)
     var halo by androidx.compose.runtime.mutableStateOf(Halo.SLOW)
@@ -267,6 +269,7 @@ object ThemeState {
     /** Lo elegido, desde la app o desde el servicio (el panel se puede abrir sin haber abierto la app). */
     fun load(ctx: android.content.Context) {
         theme = Prefs.theme(ctx); background = Prefs.background(ctx); backgroundUri = Prefs.backgroundUri(ctx)
+        panelPinned = Prefs.panelPinned(ctx)
         imageOnPanel = Prefs.imageOnPanel(ctx); imageOnSwitcher = Prefs.imageOnSwitcher(ctx); imageOil = Prefs.imageOil(ctx)
         backgroundBlur = Prefs.backgroundBlur(ctx); backgroundLoop = Prefs.backgroundLoop(ctx); surfaces = Prefs.surfaces(ctx); liquidParams = Prefs.liquidParams(ctx); backgroundDim = Prefs.backgroundDim(ctx)
         panelBackground = Prefs.panelBackground(ctx); panelUri = Prefs.panelUri(ctx); panelBlur = Prefs.panelBlur(ctx); panelLoop = Prefs.panelLoop(ctx); panelFill = Prefs.panelFill(ctx); panelSee = Prefs.panelSee(ctx)
