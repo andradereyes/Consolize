@@ -489,8 +489,8 @@ class GamePanel(private val svc: AutoModeService) {
                 sub = if (r == cur) tr("Actual", "Current") else null, active = r == cur) {
                 crossfade { backToMain() }
                 if (r != cur) scope.launch {
-                    if (GameAspect.set(svc, pkg, r)) { refresh(); toast(tr("Proporción: ${r.label}", "Aspect: ${r.label}"), tr("Se ve al volver a abrir el juego.", "Shows when you reopen the game."), NoteKind.OK) }
-                    else toast(tr("No se pudo cambiar la proporción", "Couldn't change the aspect"), tr("Hace falta Shizuku.", "Needs Shizuku."), NoteKind.FAIL)
+                    if (GameAspect.set(svc, pkg, r)) { refresh(); toast(tr("Proporción: ${r.label}", "Aspect: ${r.label}"), tr("Reabre el juego para verla", "Reopen the game to see it"), NoteKind.OK) }
+                    else toast(tr("Falta Shizuku para cambiar la proporción", "Shizuku is needed to change the aspect"), kind = NoteKind.FAIL)
                 }
             }
         }, tr("Solo este juego, se ve al volver a abrirlo · A elegir · B volver", "This game only, shows when reopened · A select · B back"))
@@ -797,8 +797,8 @@ class GamePanel(private val svc: AutoModeService) {
                 ThemeState.panelPinned = now; Prefs.setPanelPinned(svc, now)
                 UiSounds.play(svc, UiSounds.Kind.SELECT, panel = true)
                 // Que se note: un aviso corto (además de la chinche en la fila).
-                if (tile in now) toast(tr("Fijado: ${item.label}", "Pinned: ${item.label}"), tr("Ahora está en la primera pestaña.", "Now it's in the first tab."), NoteKind.OK)
-                else toast(tr("Ya no está fijado: ${item.label}", "Unpinned: ${item.label}"), kind = NoteKind.INFO)
+                if (tile in now) toast(item.label, tr("Fijado en la primera pestaña", "Pinned to the first tab"), NoteKind.OK)
+                else toast(item.label, tr("Ya no está fijado", "Unpinned"), NoteKind.INFO)
                 refresh()
                 // Si se quitó estando en "Fijados", se queda en esa pestaña (en la fila que ocupa su lugar).
                 val after = quickTabs(ui.items, ui.sub)
@@ -1037,14 +1037,14 @@ class GamePanel(private val svc: AutoModeService) {
         val name = RecentApps.label(svc, pkg)
         if (pkg == RaProxy.PACKAGE && RaProxy.activeNow == true) {
             toast(tr("Apágalo desde su app", "Turn it off from its app"),
-                tr("Toca Stop proxy. Si se cierra así, los emuladores quedan sin logros.", "Tap Stop proxy. Closed like this, emulators lose achievements."))
+                tr("Toca Stop proxy (si no, los emuladores pierden los logros)", "Tap Stop proxy (otherwise emulators lose achievements)"))
             refresh(); return
         }
         // La app de ahora (primera ficha del selector): se cierra del todo con Shizuku y se vuelve al inicio de Android.
         // Sin Shizuku no se puede cerrar la que está al frente: se avisa.
         if (pkg == svc.foregroundApp) {
             if (Shell.state != Shell.State.READY) {
-                toast(tr("Para cerrar la app de ahora hace falta Shizuku", "Closing the current app needs Shizuku"), kind = NoteKind.INFO)
+                toast(tr("Falta Shizuku para cerrar esta app", "Shizuku is needed to close this app"), kind = NoteKind.INFO)
                 refresh(); return
             }
             RecentApps.forget(svc, pkg)
@@ -1061,7 +1061,7 @@ class GamePanel(private val svc: AutoModeService) {
         } else if (switcher) scope.launch(Dispatchers.IO) {
             // Sin Shizuku: que Android detenga sus procesos en segundo plano (es lo que se puede sin permisos especiales).
             runCatching { svc.getSystemService(android.app.ActivityManager::class.java).killBackgroundProcesses(pkg) }
-        } else toast(tr("$name quitada de recientes", "$name removed from recents"), tr("Para cerrarla del todo hace falta Shizuku.", "Closing it fully needs Shizuku."))
+        } else toast(tr("$name salió de recientes", "$name left recents"), tr("Sigue abierta: falta Shizuku para cerrarla", "Still running: Shizuku is needed to close it"))
         // En el selector, la selección sigue en la fila de las abiertas: en la que quedó en ese lugar (o la anterior, si
         // era la última). Antes saltaba a "Abrir otra app".
         val at = if (switcher) ui.items.filter { it.section == PanelRow.RECENT }.indexOfFirst { it.label == name } else -1
@@ -1207,7 +1207,7 @@ class GamePanel(private val svc: AutoModeService) {
                 // En un juego: también lo que hace Game Assistant al entrar a los juegos (apagarlo o no), y se avisa.
                 if (ZuiGame.inGame(svc) && SystemLevels.setAutoInGames(svc, !auto).isSuccess)
                     toast(if (!auto) tr("Brillo automático encendido", "Auto brightness on") else tr("Brillo automático apagado", "Auto brightness off"),
-                        if (!auto) tr("También en los juegos.", "Also in games.") else tr("Game Assistant lo apagará en los juegos.", "Game Assistant will turn it off in games."),
+                        if (!auto) tr("También en los juegos", "Also in games") else null,
                         NoteKind.OK)
                 refresh()
             })
@@ -1271,7 +1271,7 @@ class GamePanel(private val svc: AutoModeService) {
                     hide()
                     gaShownByUs = false
                     scope.launch {
-                        if (!ZuiGame.setHidden(true)) toast(tr("No se pudo ocultar Game Assistant", "Couldn't hide Game Assistant"), tr("Revisa que Shizuku esté iniciado.", "Check that Shizuku is started."), NoteKind.FAIL)
+                        if (!ZuiGame.setHidden(true)) toast(tr("Game Assistant no se ocultó", "Game Assistant didn't hide"), tr("¿Shizuku está iniciado?", "Is Shizuku running?"), NoteKind.FAIL)
                         else AutoRules.setGaHidden(svc, true)
                     }
                 })
@@ -1306,15 +1306,15 @@ class GamePanel(private val svc: AutoModeService) {
                 hide()
                 if (!isAuto && !bypassOn && hasAuto) {
                     svc.bypassToAuto()
-                    toast(tr("Bypass automático", "Automatic bypass"), tr("Se enciende solo cuando corresponde.", "Turns on by itself when it should."), NoteKind.OK)
+                    toast(tr("Bypass automático", "Automatic bypass"), tr("Se activa solo", "Turns on by itself"), NoteKind.OK)
                     return@PanelItem
                 }
                 // Desde el automático, el primer toque siempre lo enciende (aunque ya lo estuviera: pasa a ser tuyo).
                 val want = if (isAuto) true else !bypassOn
                 scope.launch {
-                    if (!ZuiBattery.setBypass(want)) toast(tr("No se pudo cambiar el bypass", "Couldn't change bypass"), kind = NoteKind.FAIL)
-                    else if (want) toast(tr("Bypass encendido", "Bypass on"), tr("La batería no carga mientras esté enchufada.", "The battery doesn't charge while plugged in."), NoteKind.OK)
-                    else toast(tr("Bypass apagado", "Bypass off"), tr("La batería vuelve a cargar.", "The battery charges again."), NoteKind.OK)
+                    if (!ZuiBattery.setBypass(want)) toast(tr("El bypass no cambió", "Bypass didn't change"), kind = NoteKind.FAIL)
+                    else if (want) toast(tr("Bypass encendido", "Bypass on"), tr("No carga mientras esté enchufada", "No charging while plugged in"), NoteKind.OK)
+                    else toast(tr("Bypass apagado", "Bypass off"), tr("Vuelve a cargar", "Charging again"), NoteKind.OK)
                 }
             })
         }
@@ -1342,7 +1342,7 @@ class GamePanel(private val svc: AutoModeService) {
             addTile(PanelTile.WIDE, PanelItem("16:9", Icons.Outlined.AspectRatio, PanelRow.SCREEN,
                 sub = if (wide) tr("Encendida", "On") else tr("Apagada", "Off"), active = wide) {
                 hide()
-                scope.launch { if (!Aspect.toggle(svc)) toast(tr("No se pudo cambiar la pantalla", "Couldn't change the screen"), kind = NoteKind.FAIL) }
+                scope.launch { if (!Aspect.toggle(svc)) toast(tr("La pantalla no cambió", "The screen didn't change"), kind = NoteKind.FAIL) }
             })
         }
         // Proporción de esta app (WideVision de ZUI): Completa → 16:9 → 4:3, sin tocar la resolución de la tablet. Se
@@ -1361,7 +1361,7 @@ class GamePanel(private val svc: AutoModeService) {
             sub = if (!Rotation.available) tr("Necesita Shizuku", "Needs Shizuku") else Rotation.current?.label ?: tr("Como estaba", "As it was"),
             active = Rotation.current != null, enabled = Rotation.available,
             foot = tr("A rotar · Y orientación original · B cerrar", "A rotate · Y original orientation · B close"),
-            alt = { scope.launch { Rotation.restore(); refresh(); toast(tr("Rotación como estaba", "Rotation as it was")) } }) {
+            alt = { scope.launch { Rotation.restore(); refresh(); toast(tr("Rotación restaurada", "Rotation restored")) } }) {
             scope.launch { Rotation.next(svc)?.let { refresh(); toast(tr("Pantalla: ", "Screen: ") + it.label) } }
         })
         // Con un monitor en espejo y la pantalla de la tablet oscurecida (o encendida a mano): verla un rato o volver.
@@ -1443,8 +1443,7 @@ class GamePanel(private val svc: AutoModeService) {
             sub = if (mouseOn) tr("Encendido", "On") else tr("Apagado", "Off")) {
             hide(); svc.toggleMouse()
             if (!mouseOn) toast(tr("Mouse encendido", "Mouse on"),
-                tr("El stick izquierdo mueve y A toca. Mantén A para arrastrar. El stick derecho desplaza y B vuelve atrás.",
-                    "The left stick moves and A taps. Hold A to drag. The right stick scrolls and B goes back."))
+                tr("Stick izq. mueve · A toca · Stick der. desplaza", "Left stick moves · A taps · Right stick scrolls"))
         })
         val mode = ModeSwitcher.detect()
         // Un solo mosaico para el modo del G9: dice el actual y pasa al siguiente (Android → X-Input → DS5 → Android).
@@ -1603,7 +1602,7 @@ class GamePanel(private val svc: AutoModeService) {
                     }
                     saved.onFailure {
                         Log.w(AutoModeService.TAG, "no se guardó la captura", it)
-                        main.post { flash.hide(); toast(tr("No se pudo guardar la captura", "Couldn't save the screenshot"), kind = NoteKind.FAIL) }
+                        main.post { flash.hide(); toast(tr("La captura no se guardó", "Screenshot not saved"), kind = NoteKind.FAIL) }
                     }
                 }
                 override fun onFailure(code: Int) {
@@ -1651,7 +1650,7 @@ class GamePanel(private val svc: AutoModeService) {
     }.getOrNull()
 
     private fun fullScreenshot() {
-        if (!svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)) toast(tr("No se pudo sacar la captura", "Couldn't take the screenshot"), kind = NoteKind.FAIL)
+        if (!svc.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)) toast(tr("La captura falló", "Screenshot failed"), kind = NoteKind.FAIL)
     }
 
     /** Guarda la captura en Pictures/Screenshots, junto a las del sistema. */
@@ -1732,9 +1731,10 @@ class GamePanel(private val svc: AutoModeService) {
         val cover = FreezeCover(svc)
         var ok = false
         try {
-            delay(300)   // que el panel desaparezca antes de congelar
+            // Que el panel desaparezca antes de congelar (si estaba abierto; si no, nada que esperar).
+            (300 - (android.os.SystemClock.uptimeMillis() - changedAt)).takeIf { it > 0 }?.let { delay(it) }
             cover.show(screenshotDisplay(), label, fail, hint)
-            delay(200)
+            delay(80)
             ok = withTimeoutOrNull(15_000) { block() } ?: false
         } finally {
             cover.done(ok, quick)
@@ -1752,7 +1752,7 @@ class GamePanel(private val svc: AutoModeService) {
     fun toggleRecord() {
         hide()
         scope.launch {
-            if (shadowOn()) return@launch toast(tr("Apaga Shadow Rec para grabar", "Turn off Shadow Rec to record"), tr("No pueden ir juntos.", "They can't run together."), NoteKind.FAIL)
+            if (shadowOn()) return@launch toast(tr("Apaga Shadow Rec primero", "Turn off Shadow Rec first"), tr("No graban los dos a la vez", "They can't record at the same time"), NoteKind.FAIL)
             val was = recState()
             var why: String? = null
             val ok = covered(if (was == 1) tr("Parando la grabación", "Stopping the recording") else tr("Empezando a grabar", "Starting to record"),
@@ -1786,10 +1786,10 @@ class GamePanel(private val svc: AutoModeService) {
                 while (recState() != 1 && w++ < 10) delay(200)
                 recState() == 1
             }
-            if (why != null) toast(tr("No se pudo grabar", "Couldn't record"), why, NoteKind.FAIL)
+            if (why != null) toast(tr("La grabación no partió", "Recording didn't start"), why, NoteKind.FAIL)
             else if (ok) {
                 if (was == 1) toast(tr("Grabación guardada", "Recording saved"), "Pictures/screenrecorder", NoteKind.OK)
-                else toast(tr("Grabando", "Recording"), tr("Guía + LT para parar.", "Guide + LT to stop."))
+                else toast(tr("Grabando", "Recording"), tr("Guía + LT para terminar", "Guide + LT to stop"))
             }
         }
     }
@@ -1797,7 +1797,7 @@ class GamePanel(private val svc: AutoModeService) {
     /** Shadow Rec: encendido, guarda el clip; apagado, lo enciende. */
     fun shadowAction() {
         hide()
-        if (!ZuiGame.inGame(svc)) return toast(tr("Shadow Rec no está disponible aquí", "Shadow Rec isn't available here"), tr("Solo en juegos. Agrega esta app en Game Assistant → Manage my games.", "Only in games. Add this app in Game Assistant → Manage my games."), NoteKind.FAIL)
+        if (!ZuiGame.inGame(svc)) return toast(tr("Shadow Rec solo va en juegos", "Shadow Rec only works in games"), tr("Agrega la app en Game Assistant → Manage my games", "Add the app in Game Assistant → Manage my games"), NoteKind.FAIL)
         scope.launch {
             var msg: Note? = null
             covered(tr("Shadow Rec", "Shadow Rec"), tr("No se pudo usar Shadow Rec", "Couldn't use Shadow Rec"), tr("Prueba desde el panel de Game Assistant", "Try from Game Assistant's panel"), quick = true) {
@@ -1809,7 +1809,7 @@ class GamePanel(private val svc: AutoModeService) {
                     tapNode(f)
                     var b: android.view.accessibility.AccessibilityNodeInfo? = null
                     repeat(8) { if (b == null) { delay(150); b = findNode(ZuiGame.PACKAGE, SHADOW_SAVE) } }
-                    val bb = b ?: run { msg = Note(tr("No se pudo guardar el clip", "Couldn't save the clip"), tr("No encontré el botón de guardar de Shadow Rec.", "Couldn't find Shadow Rec's save button."), NoteKind.FAIL); return@withGa }
+                    val bb = b ?: run { msg = Note(tr("El clip no se guardó", "Clip not saved"), tr("No apareció el botón de Shadow Rec", "Shadow Rec's button didn't show up"), NoteKind.FAIL); return@withGa }
                     tapNode(bb)
                     ok = true
                     msg = Note(tr("Clip guardado", "Clip saved"), "Movies/Highlight", NoteKind.OK)
@@ -1854,25 +1854,26 @@ class GamePanel(private val svc: AutoModeService) {
     /** Toca "Shadow Rec" en el panel de Game Assistant. Devuelve si se pudo y qué decir. */
     private suspend fun shadowToggleShown(): Pair<Boolean, Note> {
         val was = shadowOn()
-        val bar = ZuiGame.awaitSideBar(svc) ?: return false to Note(tr("No se pudo abrir Game Assistant", "Couldn't open Game Assistant"), kind = NoteKind.FAIL)
-        if (!swipe(bar, open = true)) return false to Note(tr("No se pudo abrir Game Assistant", "Couldn't open Game Assistant"), kind = NoteKind.FAIL)
+        val bar = ZuiGame.awaitSideBar(svc) ?: return false to Note(tr("Game Assistant no abrió", "Game Assistant didn't open"), kind = NoteKind.FAIL)
+        if (!swipe(bar, open = true)) return false to Note(tr("Game Assistant no abrió", "Game Assistant didn't open"), kind = NoteKind.FAIL)
         var item: android.view.accessibility.AccessibilityNodeInfo? = null
-        repeat(10) { if (item == null) { delay(150); item = findNode(ZuiGame.PACKAGE, listOf("Shadow Rec")) } }
+        repeat(16) { if (item == null) { item = findNode(ZuiGame.PACKAGE, listOf("Shadow Rec")); if (item == null) delay(100) } }
         val i = item
         if (i == null) {
             swipe(bar, open = false)
-            return false to Note(tr("Shadow Rec no está en su panel", "Shadow Rec isn't in its panel"), tr("Agrégalo en Game Assistant → Shortcut sort.", "Add it in Game Assistant → Shortcut sort."), NoteKind.FAIL)
+            return false to Note(tr("Falta Shadow Rec en Game Assistant", "Shadow Rec is missing from Game Assistant"), tr("Agrégalo en Shortcut sort", "Add it in Shortcut sort"), NoteKind.FAIL)
         }
         tapNode(i)
         // Apagado a mano en este juego: el automático no lo vuelve a encender aquí (encenderlo a mano lo permite de nuevo).
         svc.foregroundApp?.let { if (was) shadowUserOff += it else shadowUserOff -= it }
         shadowKnown = !was
         shadowRecording = !was
-        delay(900)
-        // Al tocarlo su panel se cierra solo; si quedó abierto, se cierra.
-        if (findNode(ZuiGame.PACKAGE, listOf("Clean RAM", "Screen shot")) != null) swipe(bar, open = false)
+        // Al tocarlo su panel se cierra solo: se espera solo hasta que se vaya (antes, 0,9 s fijos); si quedó abierto, se cierra.
+        var open = true
+        repeat(9) { if (open) { delay(100); open = findNode(ZuiGame.PACKAGE, listOf("Clean RAM", "Screen shot")) != null } }
+        if (open) swipe(bar, open = false)
         return true to if (was) Note(tr("Shadow Rec apagado", "Shadow Rec off"), kind = NoteKind.OK)
-            else Note(tr("Shadow Rec encendido", "Shadow Rec on"), tr("Guía + RT guarda los últimos segundos.", "Guide + RT saves the last seconds."), NoteKind.OK)
+            else Note(tr("Shadow Rec grabando", "Shadow Rec recording"), tr("Guía + RT guarda el clip", "Guide + RT saves the clip"), NoteKind.OK)
     }
 
     /** Un aviso armado antes de mostrarlo (cuando se decide qué decir dentro de otra operación). */
@@ -1882,10 +1883,11 @@ class GamePanel(private val svc: AutoModeService) {
     private suspend fun withGa(block: suspend () -> Unit) {
         val hidden = keepGaHidden() && !gaShownByUs
         if (hidden) {
-            if (!ZuiGame.setHidden(false)) return toast(tr("Game Assistant está oculto", "Game Assistant is hidden"), tr("Shizuku no responde: revisa que esté iniciado.", "Shizuku isn't responding: check that it's started."), NoteKind.FAIL)
-            delay(600)
+            if (!ZuiGame.setHidden(false)) return toast(tr("Game Assistant está oculto", "Game Assistant is hidden"), tr("Shizuku no responde", "Shizuku isn't responding"), NoteKind.FAIL)
+            delay(250)   // lo que falte lo espera awaitSideBar (antes 0,6 s fijos)
         }
-        try { block() } finally { if (hidden) withContext(NonCancellable) { delay(1500); ZuiGame.setHidden(true) } }
+        // Volver a ocultarlo sin esperar aquí: antes la imagen congelada seguía 1,5 s más por esa espera.
+        try { block() } finally { if (hidden) scope.launch { delay(1500); ZuiGame.setHidden(true) } }
     }
 
     /** G9 Control mostró Game Assistant (que el usuario tiene oculto) para abrir su panel: se oculta al cambiar de app. */
@@ -1908,12 +1910,12 @@ class GamePanel(private val svc: AutoModeService) {
      * muestra; se vuelve a ocultar al cambiar de app ([onAppChanged]).
      */
     private fun openGameAssistant() {
-        if (!ZuiGame.inGame(svc)) return toast(tr("Game Assistant no está activo aquí", "Game Assistant isn't active here"), tr("Solo en juegos. Agrega esta app en Game Assistant → Manage my games.", "Only in games. Add this app in Game Assistant → Manage my games."), NoteKind.FAIL)
+        if (!ZuiGame.inGame(svc)) return toast(tr("Game Assistant solo va en juegos", "Game Assistant only works in games"), tr("Agrega la app en Manage my games", "Add the app in Manage my games"), NoteKind.FAIL)
         scope.launch {
             if (keepGaHidden()) {
                 // Oculto y sin Shizuku: su panel se abriría invisible y parecería que no pasó nada.
                 if (!ZuiGame.setHidden(false))
-                    return@launch toast(tr("Game Assistant está oculto", "Game Assistant is hidden"), tr("Shizuku no responde: revisa que esté iniciado.", "Shizuku isn't responding: check that it's started."), NoteKind.FAIL)
+                    return@launch toast(tr("Game Assistant está oculto", "Game Assistant is hidden"), tr("Shizuku no responde", "Shizuku isn't responding"), NoteKind.FAIL)
                 gaShownByUs = true
                 delay(400)
             }
@@ -1921,7 +1923,7 @@ class GamePanel(private val svc: AutoModeService) {
             val bar = ZuiGame.awaitSideBar(svc)
             // Si mientras tanto se volvió a abrir el panel, el deslizamiento caería sobre él: se cancela.
             if (isOpen) return@launch
-            if (bar == null || !swipe(bar, open = true)) toast(tr("No se pudo abrir Game Assistant", "Couldn't open Game Assistant"), kind = NoteKind.FAIL)
+            if (bar == null || !swipe(bar, open = true)) toast(tr("Game Assistant no abrió", "Game Assistant didn't open"), kind = NoteKind.FAIL)
         }
     }
 
@@ -1988,7 +1990,7 @@ class GamePanel(private val svc: AutoModeService) {
      */
     private fun setPerf(target: ZuiGame.PerfMode) {
         hide()
-        if (!ZuiGame.inGame(svc)) return toast(tr("Game Assistant no está activo aquí", "Game Assistant isn't active here"), tr("Solo en juegos. Agrega esta app en Game Assistant → Manage my games.", "Only in games. Add this app in Game Assistant → Manage my games."), NoteKind.FAIL)
+        if (!ZuiGame.inGame(svc)) return toast(tr("Game Assistant solo va en juegos", "Game Assistant only works in games"), tr("Agrega la app en Manage my games", "Add the app in Manage my games"), NoteKind.FAIL)
         if (perfBusy) return
         perfBusy = true
         val cover = FreezeCover(svc)
@@ -1996,7 +1998,7 @@ class GamePanel(private val svc: AutoModeService) {
             // Shizuku tiene que responder antes de congelar nada (si no, la imagen quedaba mucho rato).
             if (Shell.run(Shell.GA_GET) == null) {
                 perfBusy = false
-                toast(tr("Shizuku no responde", "Shizuku isn't responding"), tr("Revisa que esté iniciado.", "Check that it's started."), NoteKind.FAIL)
+                toast(tr("Shizuku no responde", "Shizuku isn't responding"), tr("Ábrelo e inícialo", "Open it and start it"), NoteKind.FAIL)
                 return@launch
             }
             var now: ZuiGame.PerfMode? = null
