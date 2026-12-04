@@ -552,7 +552,7 @@ class AutoModeService : AccessibilityService() {
         RecentApps.push(this, pkg)
         // Recientes de Android (con Shizuku), para que Inicio y el selector muestren lo que de verdad sigue abierto.
         scope.launch(kotlinx.coroutines.Dispatchers.IO) { RecentApps.refreshSystem(this@AutoModeService) }
-        panel.hide()
+        panel.hideForAppChange()
         panel.onAppChanged()
         // Su imagen para el selector de apps e Inicio: a los 5 s de llegar y después cada minuto mientras siga al frente.
         main.removeCallbacks(thumbTick); main.postDelayed(thumbTick, 5000)

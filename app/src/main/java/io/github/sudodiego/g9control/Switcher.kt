@@ -77,7 +77,8 @@ internal fun SwitcherStrip(ui: PanelUi, onPick: (Int) -> Unit, onOutside: () -> 
                 ShelfRow(ui, recent, onPick)
                 // Debajo de las abiertas, las favoritas (más chicas), para abrir otra.
                 if (apps.isNotEmpty()) { Spacer(Modifier.height(26.dp)); AppsRow(ui, apps, onPick) }
-                else {
+                // Sin favoritas (solo está "Inicio"): cómo se fijan.
+                if (apps.none { ui.items[it].pkg != null }) {
                     Spacer(Modifier.height(30.dp))
                     ButtonHints(tr("Y Fija tus favoritas aquí", "Y Pin your favorites here"), Color.White.copy(alpha = 0.55f), fontSize = 15)
                 }

@@ -1048,9 +1048,18 @@ class GamePanel(private val svc: AutoModeService) {
                 refresh(); return
             }
             RecentApps.forget(svc, pkg)
-            hide()
+            // El selector queda abierto (antes se cerraba con la app): se va al inicio de Android por detrás y el cambio
+            // de app que eso provoca no lo cierra (ver keepSwitcher).
+            if (switcher) keepSwitcherUntil = android.os.SystemClock.uptimeMillis() + 3000 else hide()
             svc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
-            scope.launch { Memory.stop(svc, pkg) }
+            scope.launch {
+                Memory.stop(svc, pkg)
+                if (switcher && isOpen) {
+                    delay(400)   // que el inicio ya esté al frente (la ficha de "Ahora" desaparece)
+                    ui.items = items()
+                    ui.sel = ui.items.indexOfFirst { it.section == PanelRow.RECENT }.coerceAtLeast(0)
+                }
+            }
             return
         }
         RecentApps.forget(svc, pkg)
@@ -1113,7 +1122,12 @@ class GamePanel(private val svc: AutoModeService) {
 
     /** Se abre desde el cajón (no un launcher ni una pantalla del sistema): puede ir como ficha en el selector. */
     private fun launchableHere(pkg: String) = svc.packageManager.getLaunchIntentForPackage(pkg) != null && pkg != ZuiGame.PACKAGE &&
-        !pkg.startsWith("com.android.systemui")
+        !pkg.startsWith("com.android.systemui") && pkg !in homeApps
+    /** Los inicios de Android (el launcher no sale como "Ahora" en el selector). */
+    private val homeApps by lazy {
+        svc.packageManager.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0)
+            .map { it.activityInfo.packageName }.toSet()
+    }
 
     /** Una app para abrir en el selector: A la abre; Y la fija como favorita (o la quita), marcada con [PanelItem.active]. */
     private fun appItem(pkg: String) = PanelItem(RecentApps.label(svc, pkg), Icons.Outlined.Layers, PanelRow.MENU,
@@ -1190,6 +1204,10 @@ class GamePanel(private val svc: AutoModeService) {
             val launch = RecentApps.launchable(svc)
             val favs = RecentApps.favorites(svc).filter { it in launch }.take(SWITCHER_FAVS)
             favs.forEach { add(appItem(it)) }
+            // Al final, ir al inicio de Android (como la casita).
+            add(PanelItem(tr("Inicio", "Home"), Icons.Outlined.Home, PanelRow.MENU) {
+                hide(); svc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+            })
             // Sin "Añadir" ni "Todas las apps" aquí: las dos llevaban a lo mismo que RB en la barra de abajo.
             return@buildList
         }
@@ -1930,6 +1948,15 @@ class GamePanel(private val svc: AutoModeService) {
      * La app al frente cambió: si G9 Control mostró Game Assistant, lo vuelve a ocultar. Si es un juego, se lee ya
      * (en segundo plano) si Game Assistant se ve y en qué modo quedó, para que el panel lo sepa al abrirse.
      */
+    /** Hasta cuándo un cambio de app no cierra el selector (al cerrar la app de detrás se va al inicio). */
+    private var keepSwitcherUntil = 0L
+
+    /** Al cambiar de app se cierra el panel o el selector, salvo justo después de cerrar desde el selector la app de detrás. */
+    fun hideForAppChange() {
+        if (switcher && isOpen && android.os.SystemClock.uptimeMillis() < keepSwitcherUntil) return
+        hide()
+    }
+
     fun onAppChanged() {
         if (gaShownByUs && !perfBusy) {
             gaShownByUs = false

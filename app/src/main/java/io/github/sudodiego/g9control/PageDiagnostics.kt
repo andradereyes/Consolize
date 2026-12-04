@@ -102,17 +102,10 @@ fun DiagnosticsPage(s: AppState, a: MainActivity) {
                         SwitchRow(tr("Repetir el GIF", "Loop the GIF"), loop) { loop = it; ThemeState.backgroundLoop = it; Prefs.setBackgroundLoop(a, it) }
                         // Óleo: pintada con pinceladas (también la del panel). Un GIF queda quieto, en su primer cuadro.
                         SwitchRow(tr("Óleo", "Oil paint"), ThemeState.imageOil) { ThemeState.imageOil = it; Prefs.setImageOil(a, it) }
-                        // La misma imagen en otros lugares: la app siempre; el panel y el selector, si se marcan.
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(tr("Se ve en", "Shown in"), fontSize = 14.sp, modifier = Modifier.padding(end = 6.dp))
-                            FilterChip(true, {}, { Text("App") }, enabled = false)
-                            // El panel se elige en su propio fondo (Panel de juego → Fondo → Imagen: la de la app u otra);
-                            // aquí solo se ve si ya la usa.
-                            if (ThemeState.imageOnPanel && ThemeState.panelBackground == PanelBackground.IMAGE)
-                                FilterChip(true, {}, { Text(tr("Panel", "Panel")) }, enabled = false)
-                            FilterChip(ThemeState.imageOnSwitcher, {
-                                val v = !ThemeState.imageOnSwitcher; ThemeState.imageOnSwitcher = v; Prefs.setImageOnSwitcher(a, v)
-                            }, { Text(tr("Selector", "Switcher")) })
+                        // La misma imagen detrás del selector de apps (antes, unos chips "Se ve en" que no se entendían; la
+                        // del panel se elige en Panel de juego → Fondo → Imagen: la de la app u otra).
+                        SwitchRow(tr("También detrás del selector de apps", "Also behind the app switcher"), ThemeState.imageOnSwitcher) {
+                            ThemeState.imageOnSwitcher = it; Prefs.setImageOnSwitcher(a, it)
                         }
                     }
                     if (ThemeState.background == AppBackground.WALLPAPER) {

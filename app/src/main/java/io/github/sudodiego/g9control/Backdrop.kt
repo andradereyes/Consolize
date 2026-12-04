@@ -177,7 +177,7 @@ private fun ImageBackdrop(uri: String, blur: Int, loop: Boolean, dark: Boolean, 
 /**
  * La imagen o el GIF del panel dibujados por Compose (no con un ImageView): así le llegan los efectos de Compose,
  * como el fundido de la cabecera del lateral (una máscara; a una vista nativa no le llega). Mismo ajuste y encuadre
- * que el fondo ([ImageFit], foco) y mismo desenfoque. El GIF se redibuja cada cuadro mientras se ve.
+ * que el fondo ([ImageFit], foco) y mismo desenfoque. El GIF se mueve mientras se ve (ver [DrawableImage]).
  */
 @Composable
 /** [still]: un cuadro fijo aunque sea un GIF (el reflejo de la cabecera: dos GIF moviéndose mareaban). */
@@ -210,7 +210,12 @@ fun SwitcherImage(modifier: Modifier = Modifier) {
 
 /**
  * Una imagen o GIF dibujados con Compose: ajuste ([ImageFit]) y encuadre ([focus], al rellenar), desenfoque y, si es un
- * GIF, se redibuja cada cuadro mientras se ve. Lo usan el fondo de la app, el del panel y la cabecera del lateral.
+ * GIF, se mueve a su propio ritmo. Lo usan el fondo de la app, el del panel y la cabecera del lateral.
+ *
+ * El GIF no se redibuja en cada refresco de la pantalla (antes sí: a 144 Hz, con el desenfoque y sobre el juego, para un
+ * GIF de 10–30 cuadros por segundo). Con aceleración por hardware, que es lo normal, lo anima el RenderThread de Android
+ * cuando le toca el cuadro siguiente, sin pasar por Compose. Si se dibujara en software, el GIF avisa por su
+ * [Drawable.Callback] cuándo cambia de cuadro y solo entonces se redibuja.
  */
 @Composable
 fun DrawableImage(d: Drawable, blur: Int, loop: Boolean, fit: ImageFit, focus: Float, modifier: Modifier = Modifier, still: Boolean = false) {
@@ -218,14 +223,26 @@ fun DrawableImage(d: Drawable, blur: Int, loop: Boolean, fit: ImageFit, focus: F
     LaunchedEffect(d, loop, still) {
         if (!still) (d as? AnimatedImageDrawable)?.let { gif ->
             gif.repeatCount = if (loop) AnimatedImageDrawable.REPEAT_INFINITE else 0
+            val main = android.os.Handler(android.os.Looper.getMainLooper())
+            val cb = object : Drawable.Callback {
+                override fun invalidateDrawable(who: Drawable) { frame++ }
+                override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) { main.postAtTime(what, who, `when`) }
+                override fun unscheduleDrawable(who: Drawable, what: Runnable) { main.removeCallbacks(what, who) }
+            }
+            // Drawable guarda el callback débil: esta variable lo mantiene vivo mientras se ve.
+            gif.callback = cb
             gif.start()
-            while (true) { withFrameNanos { }; frame++ }
+            // Unos cuadros de redibujo al empezar: el primer dibujo pasa antes de start() y, con aceleración por
+            // hardware, a veces el GIF recién elegido no se veía hasta que otra cosa redibujaba (por ejemplo el óleo).
+            repeat(3) { withFrameNanos { }; frame++ }
+            try { kotlinx.coroutines.awaitCancellation() }
+            finally { if (gif.callback === cb) gif.callback = null; main.removeCallbacksAndMessages(gif) }
         }
     }
     Canvas(modifier.then(if (Build.VERSION.SDK_INT >= 31 && blur > 0) Modifier.graphicsLayer {
         renderEffect = RenderEffect.createBlurEffect(blur.toFloat(), blur.toFloat(), Shader.TileMode.CLAMP).asComposeRenderEffect()
     } else Modifier)) {
-        if (!still) frame   // se lee para redibujar cada cuadro del GIF
+        if (!still) frame   // se lee para redibujar cuando el GIF avisa un cuadro nuevo (solo en software)
         val w = size.width; val h = size.height
         val dw = d.intrinsicWidth.toFloat().coerceAtLeast(1f); val dh = d.intrinsicHeight.toFloat().coerceAtLeast(1f)
         val (sx, sy) = when (fit) {
@@ -255,7 +272,7 @@ fun DrawableImage(d: Drawable, blur: Int, loop: Boolean, fit: ImageFit, focus: F
  */
 val LocalBackdropLayer = compositionLocalOf<androidx.compose.ui.graphics.layer.GraphicsLayer?> { null }
 
-/** El fondo de la app, grabado en [layer] cada vez que se dibuja (también cada cuadro de un GIF). */
+/** El fondo de la app, grabado en [layer] cada vez que se dibuja (un GIF grabado ahí sigue moviéndose: lo anima el RenderThread). */
 @Composable
 fun CapturedBackdrop(layer: androidx.compose.ui.graphics.layer.GraphicsLayer) {
     Box(Modifier.fillMaxSize().drawWithContent {
